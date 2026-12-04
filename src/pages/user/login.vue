@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { onLoad, onPageScroll } from '@dcloudio/uni-app'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { onLoad, onPageScroll, onReady } from '@dcloudio/uni-app'
 import AppIcon from '@/components/AppIcon.vue'
 import NavBar from '@/components/NavBar.vue'
 import { register, wechatBind, wechatLogin } from '@/api/auth'
 import { usePageChrome } from '@/composables/usePageChrome'
+import { baseUrl } from '@/core/config'
 import { ApiError, ErrCode } from '@/core/errors'
 import { routes } from '@/core/navigate'
 import { isWeixinMiniProgram, wechatLogin as requestWechatCode } from '@/core/platform'
@@ -22,6 +23,22 @@ import type { BindTicket } from '@/core/types'
 
 type Mode = 'login' | 'register' | 'bind'
 
+interface TurnstileOptions {
+  sitekey: string
+  theme?: 'auto' | 'light' | 'dark'
+  callback?: (token: string) => void
+  'expired-callback'?: () => void
+  'error-callback'?: () => void
+}
+
+interface TurnstileApi {
+  render: (target: HTMLElement, options: TurnstileOptions) => string
+  reset: (widget?: string) => void
+  remove: (widget?: string) => void
+}
+
+type TurnstileWindow = Window & { turnstile?: TurnstileApi }
+
 const { ui, scrolled, onScroll, contentTop } = usePageChrome()
 const session = useSessionStore()
 const site = useSiteStore()
@@ -34,6 +51,12 @@ const email = ref('')
 const redirect = ref('')
 const busy = ref(false)
 const bindTicket = ref('')
+const captcha = ref<{ siteKey: string; field: string } | null>(null)
+const captchaToken = ref('')
+const captchaError = ref('')
+const captchaLoading = ref(false)
+const captchaWidget = ref('')
+let turnstileScript: Promise<void> | null = null
 
 const allowRegister = computed(() => !!site.config?.allow_register)
 const wechatAvailable = computed(() => isWeixinMiniProgram() && !!site.config?.login.wechat)
@@ -66,6 +89,27 @@ onLoad(async (options: Record<string, string> | undefined) => {
   const query = options || {}
   if (query.redirect) redirect.value = query.redirect
   if (query.mode === 'register' && allowRegister.value) mode.value = 'register'
+})
+
+onReady(() => {
+  void prepareCaptcha()
+})
+
+watch(mode, (next) => {
+  if (next === 'login') {
+    void nextTick().then(() => prepareCaptcha())
+  }
+})
+
+onUnmounted(() => {
+  const api = typeof window === 'undefined' ? null : (window as TurnstileWindow).turnstile
+  if (api && captchaWidget.value) {
+    try {
+      api.remove(captchaWidget.value)
+    } catch {
+      // 页面已经销毁，组件自己也会清理。
+    }
+  }
 })
 
 onPageScroll(onScroll)
@@ -101,13 +145,137 @@ async function submit(): Promise<void> {
         password: password.value,
       })
     } else {
-      await session.login(username.value.trim(), password.value)
+      if (captcha.value && !captchaToken.value) {
+        toast('请先完成人机验证')
+        return
+      }
+      await session.login(
+        username.value.trim(),
+        password.value,
+        captchaToken.value
+          ? { field: captcha.value?.field || 'cf-turnstile-response', token: captchaToken.value }
+          : undefined,
+      )
     }
     finish()
   } catch (error) {
     toastError(error, '操作失败')
+    if (mode.value === 'login') resetCaptcha()
   } finally {
     busy.value = false
+  }
+}
+
+async function prepareCaptcha(): Promise<void> {
+  if (mode.value !== 'login') return
+  if (
+    typeof window === 'undefined' ||
+    typeof document === 'undefined' ||
+    typeof fetch === 'undefined'
+  ) {
+    return
+  }
+  if (captcha.value) {
+    await renderCaptcha()
+    return
+  }
+  if (captchaLoading.value) return
+
+  captchaLoading.value = true
+  captchaError.value = ''
+  try {
+    const response = await fetch(baseUrl() + '/login', {
+      headers: { Accept: 'text/html' },
+      credentials: 'omit',
+    })
+    if (!response.ok) throw new Error('login page unavailable')
+    const html = await response.text()
+    const siteKey = /data-sitekey="([^"]+)"/.exec(html)
+    if (!siteKey) return
+    const field = /data-token-field="([^"]+)"/.exec(html)
+    captcha.value = {
+      siteKey: siteKey[1],
+      field: field ? field[1] : 'cf-turnstile-response',
+    }
+    await nextTick()
+    await renderCaptcha()
+  } catch {
+    captchaError.value = '人机验证加载失败，请刷新页面重试'
+  } finally {
+    captchaLoading.value = false
+  }
+}
+
+function ensureTurnstile(): Promise<TurnstileApi> {
+  const target = window as TurnstileWindow
+  if (target.turnstile) return Promise.resolve(target.turnstile)
+  if (!turnstileScript) {
+    turnstileScript = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+      script.async = true
+      script.defer = true
+      script.onload = () => resolve()
+      script.onerror = () => {
+        turnstileScript = null
+        reject(new Error('turnstile script failed'))
+      }
+      document.head.appendChild(script)
+    })
+  }
+  return turnstileScript.then(() => {
+    const api = (window as TurnstileWindow).turnstile
+    if (!api) throw new Error('turnstile unavailable')
+    return api
+  })
+}
+
+async function renderCaptcha(): Promise<void> {
+  if (!captcha.value || typeof document === 'undefined') return
+  try {
+    const api = await ensureTurnstile()
+    const target = document.getElementById('login-turnstile')
+    if (!target) return
+    if (captchaWidget.value) {
+      try {
+        api.remove(captchaWidget.value)
+      } catch {
+        // 旧的 iframe 已经不在 DOM 里时忽略即可。
+      }
+      captchaWidget.value = ''
+    }
+    target.innerHTML = ''
+    captchaToken.value = ''
+    captchaWidget.value = api.render(target, {
+      sitekey: captcha.value.siteKey,
+      theme: ui.isDark ? 'dark' : 'light',
+      callback: (token) => {
+        captchaToken.value = token
+        captchaError.value = ''
+      },
+      'expired-callback': () => {
+        captchaToken.value = ''
+        captchaError.value = '验证已过期，请重新完成'
+      },
+      'error-callback': () => {
+        captchaToken.value = ''
+        captchaError.value = '人机验证失败，请重试'
+      },
+    })
+  } catch {
+    captchaError.value = '人机验证加载失败，请刷新页面重试'
+  }
+}
+
+function resetCaptcha(): void {
+  captchaToken.value = ''
+  if (typeof window === 'undefined') return
+  const api = (window as TurnstileWindow).turnstile
+  if (!api || !captchaWidget.value) return
+  try {
+    api.reset(captchaWidget.value)
+  } catch {
+    // 组件已被移除时无需处理。
   }
 }
 
@@ -228,6 +396,15 @@ function finish(): void {
         </view>
       </view>
 
+      <view
+        v-if="mode === 'login' && (captcha || captchaLoading || captchaError)"
+        class="captcha"
+      >
+        <view id="login-turnstile" class="captcha-box" />
+        <text v-if="captchaLoading" class="captcha-tip">正在加载人机验证…</text>
+        <text v-else-if="captchaError" class="captcha-tip is-error">{{ captchaError }}</text>
+      </view>
+
       <view class="actions">
         <view class="btn btn-primary" :class="{ 'is-disabled': !canSubmit }" @click="submit">
           <text class="btn-text">{{ primaryText }}</text>
@@ -310,6 +487,30 @@ function finish(): void {
   margin: 0 15px;
   padding: 0 15px;
   box-shadow: var(--shadow-card);
+}
+
+.captcha {
+  margin: 12px 15px 0;
+  padding: 12px 14px;
+  border-radius: $r-md;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.captcha-box {
+  min-height: 65px;
+}
+
+.captcha-tip {
+  display: block;
+  margin-top: 6px;
+  font-size: $fs-xs;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.captcha-tip.is-error {
+  color: var(--danger);
 }
 
 .field {

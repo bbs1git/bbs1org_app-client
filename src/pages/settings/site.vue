@@ -179,7 +179,7 @@ function compactHost(value: string): string {
   <view class="page-shell" :class="ui.themeClass">
     <NavBar :scrolled="scrolled" title="设置" align="start" />
 
-    <view class="body" :style="{ paddingTop: contentTop() }">
+    <view class="body" :style="{ paddingTop: contentTop(8) }">
       <view class="hero" hover-class="hero-hover" @click="goAccount">
         <view class="hero-mark">
           <text class="hero-letter">B1</text>
@@ -354,18 +354,18 @@ function compactHost(value: string): string {
 <style lang="scss" scoped>
 .body {
   flex: 1;
-  padding: 0 14px 40px;
+  padding: 0 16px 44px;
 }
 
 .hero {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 14px;
-  padding: 18px;
-  border-radius: 24px;
-  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 78%);
-  border: 1px solid var(--line);
+  gap: 13px;
+  padding: 17px 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .hero-hover {
@@ -373,20 +373,19 @@ function compactHost(value: string): string {
 }
 
 .hero-mark {
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--surface);
-  box-shadow: 0 4px 16px rgba(80, 68, 170, 0.12);
+  background: var(--accent-soft);
 }
 
 .hero-letter {
   color: var(--accent);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   letter-spacing: -0.04em;
 }
@@ -404,7 +403,7 @@ function compactHost(value: string): string {
 }
 
 .hero-title {
-  font-size: 18px;
+  font-size: 17.5px;
   font-weight: 700;
   color: var(--ink);
   max-width: 190px;
@@ -412,12 +411,12 @@ function compactHost(value: string): string {
 }
 
 .hero-chip {
-  height: 19px;
-  padding: 0 7px;
+  height: 18px;
+  padding: 0 6px;
   border-radius: 5px;
   border: 1px solid var(--line-strong);
   color: var(--muted);
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 700;
   line-height: 18px;
   letter-spacing: 0.04em;
@@ -433,8 +432,8 @@ function compactHost(value: string): string {
 
 .section {
   display: block;
-  padding: 20px 6px 8px;
-  font-size: 14px;
+  padding: 22px 4px 8px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--ink-2);
 }
@@ -442,7 +441,6 @@ function compactHost(value: string): string {
 .card {
   border-radius: $r-lg;
   background: var(--surface);
-  overflow: hidden;
   box-shadow: var(--shadow-card);
 }
 
@@ -450,16 +448,16 @@ function compactHost(value: string): string {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 13px;
-  min-height: 72px;
-  padding: 13px 16px;
+  gap: 12px;
+  min-height: 68px;
+  padding: 12px 15px;
   position: relative;
 
   & + .row::before {
     content: '';
     position: absolute;
-    left: 70px;
-    right: 16px;
+    left: 69px;
+    right: 15px;
     top: 0;
     height: 1px;
     background: var(--line);
@@ -550,7 +548,7 @@ function compactHost(value: string): string {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 32px 0 10px;
+  padding: 30px 0 8px;
 }
 
 .foot-text {

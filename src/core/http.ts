@@ -23,6 +23,8 @@ export interface RequestOptions {
   method?: 'GET' | 'POST'
   query?: Record<string, unknown>
   body?: unknown
+  /** 以 application/x-www-form-urlencoded 提交，供需要读取 $_POST 的服务端钩子使用。 */
+  form?: boolean
   /** 默认 true；登录、注册、续期这类请求要显式传 false，否则 40100 会把会话清掉。 */
   auth?: boolean
   timeout?: number
@@ -91,7 +93,16 @@ function send(
     'X-Requested-With': 'XMLHttpRequest',
   }
   if (authorized) header.Authorization = 'Bearer ' + accessToken()
-  if (options.method === 'POST') header['Content-Type'] = 'application/json'
+  if (options.method === 'POST') {
+    header['Content-Type'] = options.form
+      ? 'application/x-www-form-urlencoded'
+      : 'application/json'
+  }
+
+  let body: string | undefined
+  if (options.method === 'POST') {
+    body = options.form ? formBody(options.body) : JSON.stringify(options.body ?? {})
+  }
 
   return new Promise((resolve, reject) => {
     uni.request({
@@ -99,12 +110,23 @@ function send(
       method: options.method || 'GET',
       header,
       // GET 的查询串在 apiUrl 里已经拼好，这里只给 POST 传体，避免两处各拼一遍。
-      data: options.method === 'POST' ? JSON.stringify(options.body ?? {}) : undefined,
+      data: body,
       timeout: options.timeout || 15000,
       success: (res: { statusCode: number; data: unknown }) => resolve({ statusCode: res.statusCode, data: res.data }),
       fail: (err: { errMsg?: string }) => reject(new ApiError(ErrCode.NETWORK, (err && err.errMsg) || '网络请求失败')),
     } as never)
   })
+}
+
+function formBody(body: unknown): string {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return ''
+  const parts: string[] = []
+  Object.keys(body as Record<string, unknown>).forEach((key) => {
+    const value = (body as Record<string, unknown>)[key]
+    if (value === undefined || value === null) return
+    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)))
+  })
+  return parts.join('&')
 }
 
 async function request<T>(path: string, options: RequestOptions = {}, retried = false): Promise<T> {
@@ -122,6 +144,11 @@ async function request<T>(path: string, options: RequestOptions = {}, retried = 
   }
 
   if (env.code === ErrCode.OK) {
+    // 插件 err() 被输出缓冲改写成 {code:0,message,data:null} 时不能再当成功返回，
+    // 否则登录页会拿到空数据继续去读 access_token。
+    if (env.data == null && env.message && env.message !== 'ok') {
+      throw new ApiError(ErrCode.PARAM, env.message, res.statusCode)
+    }
     if (env.tip) emitTip(env.tip)
     return env.data as T
   }

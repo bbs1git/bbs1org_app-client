@@ -21,6 +21,17 @@ const props = withDefaults(
 
 const failed = ref(false)
 
+/**
+ * 服务端曾把 data: 头像当成相对路径拼上了站点域名，变成
+ * https://bbs1.org/data:image/svg+xml;base64,...，浏览器会直接加载失败。
+ * 这里把误拼的 origin 去掉，头像就能正常显示，也不用等站点更新接口。
+ */
+function normalizeSrc(value: string): string {
+  return (value || '').trim().replace(/^https?:\/\/[^/]+\/(?=data:image\/)/i, '')
+}
+
+const source = computed(() => normalizeSrc(props.src))
+
 watch(
   () => props.src,
   () => {
@@ -28,7 +39,7 @@ watch(
   },
 )
 
-const showImage = computed(() => !!props.src && !failed.value)
+const showImage = computed(() => !!source.value && !failed.value)
 const letter = computed(() => {
   const text = (props.name || '').trim()
   return text ? Array.from(text)[0].toUpperCase() : '?'
@@ -49,7 +60,7 @@ const radius = computed(() => (props.shape === 'square' ? Math.round(props.size 
     <image
       v-if="showImage"
       class="avatar-img"
-      :src="src"
+      :src="source"
       mode="aspectFill"
       :style="{ borderRadius: radius }"
       @error="failed = true"

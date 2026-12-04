@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadMore from '@/components/LoadMore.vue'
 import TopicCard from '@/components/TopicCard.vue'
+import TopicList from '@/components/TopicList.vue'
 import TopicSkeleton from '@/components/TopicSkeleton.vue'
 import { search } from '@/api/search'
 import type { SearchField } from '@/api/search'
@@ -60,10 +61,21 @@ const canSearch = computed(() => typedChars.value >= minChars.value)
 /** 搜「回复」时服务端会额外给命中的那层回复，其余范围没有 */
 const showReplyMatch = computed(() => field.value === 'reply')
 
-onLoad(async () => {
+onLoad(async (options: Record<string, string> | undefined) => {
+  const requested = options && options.field
+  if (requested === 'body' || requested === 'reply') field.value = requested
   // 最短字数存在站点配置里，先拿到再决定按钮怎么亮
   await site.ensureConfig()
-  // 进页面就把光标放到输入框，省一次点击
+
+  const query = ((options && options.q) || '').trim()
+  if (query) {
+    keyword.value = query
+    inputFocused.value = false
+    if (Array.from(query).length >= minChars.value) await run()
+    return
+  }
+
+  // 从底部搜索浮层带着关键词进来时直接出结果；空手进来才把光标放到输入框
   nextTick(() => {
     inputFocused.value = true
   })
@@ -208,7 +220,7 @@ function goBack(): void {
       </view>
     </view>
 
-    <view class="body" :style="{ paddingTop: contentTop(34) }">
+    <view class="body" :style="{ paddingTop: contentTop(40) }">
       <!-- 分支顺序有讲究：加载态和错误都要排在「还没搜过」前面，
            否则第一次搜索失败时会被历史记录那一屏盖掉，用户只看到输入框发呆。 -->
 
@@ -225,6 +237,14 @@ function goBack(): void {
       />
 
       <template v-else-if="!searched">
+        <view class="landing">
+          <view class="landing-icon">
+            <AppIcon name="search" :size="24" color="accent" :weight="1.6" />
+          </view>
+          <text class="landing-title">搜索论坛</text>
+          <text class="landing-desc">按标题快速定位主题，或从正文、回复里找具体内容</text>
+        </view>
+
         <view v-if="history.length" class="history">
           <view class="history-head">
             <text class="history-title">搜索历史</text>
@@ -248,12 +268,6 @@ function goBack(): void {
           </view>
         </view>
 
-        <EmptyState
-          v-else
-          icon="search"
-          title="搜点什么"
-          description="可以按标题、正文或回复内容检索，只会在你能看到的版块里找"
-        />
       </template>
 
       <EmptyState
@@ -263,14 +277,17 @@ function goBack(): void {
         description="换个关键词，或者切到「正文」「回复」再试一次"
       />
 
-      <view v-else class="list">
+      <TopicList v-else>
+        <view class="result-summary">
+          <text class="result-label">「{{ keyword }}」的搜索结果</text>
+          <text class="result-count">已显示 {{ results.length }} 条</text>
+        </view>
         <TopicCard
           v-for="topic in results"
           :key="topic.id"
           :topic="topic"
           :keyword="keyword.trim()"
           :reply-excerpt="showReplyMatch ? topic.matched_reply_excerpt || '' : ''"
-          show-forum
         />
         <LoadMore
           :loading="loading"
@@ -279,7 +296,7 @@ function goBack(): void {
           end-text="没有更多结果了"
           @retry="retry"
         />
-      </view>
+      </TopicList>
     </view>
   </view>
 </template>
@@ -303,13 +320,13 @@ function goBack(): void {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: $sp-2;
-  padding: 0 $sp-3 0 6px;
+  gap: 6px;
+  padding: 0 16px 0 10px;
 }
 
 .back {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -329,16 +346,17 @@ function goBack(): void {
   align-items: center;
   gap: 6px;
   height: 34px;
-  padding: 0 10px;
-  border-radius: $r-full;
+  padding: 0 11px;
+  border-radius: 17px;
   background: var(--surface-2);
+  border: 1px solid transparent;
 }
 
 .input {
   flex: 1;
   min-width: 0;
-  height: 34px;
-  font-size: $fs-sm;
+  height: 32px;
+  font-size: 14px;
   color: var(--ink);
 }
 
@@ -359,12 +377,12 @@ function goBack(): void {
 
 .action {
   flex: none;
-  font-size: $fs-sm;
+  font-size: 14px;
   color: var(--muted);
-  padding: 0 4px;
+  padding: 0 2px;
 
   &.is-active {
-    color: var(--accent);
+    color: var(--accent-press);
     font-weight: 600;
   }
 }
@@ -373,30 +391,30 @@ function goBack(): void {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: $sp-2;
-  padding: 0 $sp-3 8px;
+  gap: 6px;
+  padding: 0 16px 10px;
 }
 
 .field {
-  height: 26px;
-  padding: 0 11px;
+  height: 30px;
+  padding: 0 13px;
   border-radius: $r-full;
-  background: var(--surface-2);
+  background: transparent;
   display: flex;
   align-items: center;
 }
 
 .field.is-active {
-  background: var(--accent);
+  background: var(--accent-soft);
 }
 
 .field-text {
-  font-size: $fs-xs;
-  color: var(--ink-2);
+  font-size: 12.5px;
+  color: var(--muted);
 }
 
 .field.is-active .field-text {
-  color: var(--accent-ink);
+  color: var(--accent-press);
   font-weight: 600;
 }
 
@@ -405,15 +423,12 @@ function goBack(): void {
   padding-bottom: 32px;
 }
 
-.list {
-  padding: 0 $sp-3 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 .history {
-  padding: 4px 15px 16px;
+  margin: 18px 16px 0;
+  padding: 18px 16px 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .history-head {
@@ -424,9 +439,9 @@ function goBack(): void {
 }
 
 .history-title {
-  font-size: $fs-sm;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 
 /* 长按删除没有可发现性，挂一句提示；面板高度固定，别再占一行 */
@@ -458,22 +473,78 @@ function goBack(): void {
 
 .chip-item {
   max-width: 100%;
-  height: 32px;
-  padding: 0 13px;
+  height: 34px;
+  padding: 0 12px;
   border-radius: $r-full;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--surface-2);
   display: flex;
   align-items: center;
 }
 
 .chip-item-hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
 .chip-text {
   font-size: $fs-sm;
   color: var(--ink-2);
   @include ellipsis;
+}
+
+.landing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 42px 36px 32px;
+  text-align: center;
+}
+
+.landing-icon {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+}
+
+.landing-title {
+  margin-top: 15px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.landing-desc {
+  max-width: 270px;
+  margin-top: 6px;
+  font-size: $fs-sm;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.result-summary {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px 10px;
+}
+
+.result-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  @include ellipsis;
+}
+
+.result-count {
+  flex: none;
+  font-size: $fs-xs;
+  color: var(--muted);
 }
 </style>

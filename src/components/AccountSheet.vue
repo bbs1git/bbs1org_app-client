@@ -2,31 +2,34 @@
 import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import Avatar from './Avatar.vue'
+import BottomSheet from './BottomSheet.vue'
 import { APP_VERSION, baseUrl } from '@/core/config'
 import {
   openCreate,
   openHistory,
   openLogin,
   openNotifications,
-  openSearch,
   openSiteSettings,
   openUser,
   routes,
 } from '@/core/navigate'
-import { confirm, toast, toastError, withLoading } from '@/core/ui'
+import { confirm, haptic, toast, toastError, withLoading } from '@/core/ui'
 import { useNotificationStore } from '@/stores/notifications'
 import { useSessionStore } from '@/stores/session'
 import { useSiteStore } from '@/stores/site'
+import { useUiStore } from '@/stores/ui'
 
 const props = defineProps<{ open: boolean }>()
 
 const emit = defineEmits<{
   (event: 'close'): void
+  (event: 'search'): void
 }>()
 
 const session = useSessionStore()
 const notifications = useNotificationStore()
 const site = useSiteStore()
+const ui = useUiStore()
 
 const busy = ref(false)
 
@@ -72,7 +75,7 @@ function goTopics(): void {
 
 function goSearch(): void {
   close()
-  openSearch()
+  emit('search')
 }
 
 function goCompose(): void {
@@ -92,6 +95,11 @@ function goHistory(): void {
 function goSettings(): void {
   close()
   openSiteSettings()
+}
+
+function toggleTheme(): void {
+  haptic()
+  ui.setMode(ui.isDark ? 'light' : 'dark')
 }
 
 function showAbout(): void {
@@ -132,13 +140,8 @@ async function toggleLogin(): Promise<void> {
 </script>
 
 <template>
-  <view v-if="props.open" class="sheet-layer">
-    <view class="sheet-mask" @click="close" @touchmove.stop.prevent />
-
-    <view class="sheet" @click.stop>
-      <view class="grabber" />
-
-      <scroll-view class="sheet-scroll" scroll-y>
+  <BottomSheet :open="props.open" :z-index="90" padding="8px 22px 12px" @close="close">
+    <scroll-view class="sheet-scroll" scroll-y>
         <view class="account" hover-class="account-hover" @click="goAccount">
           <Avatar
             v-if="session.user"
@@ -201,11 +204,11 @@ async function toggleLogin(): Promise<void> {
             <text class="action-label">浏览记录</text>
           </view>
 
-          <view class="action" hover-class="action-hover" @click="showAbout">
+          <view class="action" hover-class="action-hover" @click="toggleTheme">
             <view class="action-icon">
-              <AppIcon name="info" :size="21" color="muted" :weight="1.7" />
+              <AppIcon name="palette" :size="21" color="muted" :weight="1.7" />
             </view>
-            <text class="action-label">关于</text>
+            <text class="action-label">{{ ui.isDark ? '浅色' : '暗黑' }}</text>
           </view>
         </view>
 
@@ -217,6 +220,15 @@ async function toggleLogin(): Promise<void> {
               <AppIcon name="settings" :size="20" color="muted" :weight="1.7" />
             </view>
             <text class="row-label">设置</text>
+            <view class="grow" />
+            <AppIcon name="chevron-right" :size="16" color="muted" :weight="1.9" />
+          </view>
+
+          <view class="row" hover-class="row-hover" @click="showAbout">
+            <view class="row-icon">
+              <AppIcon name="info" :size="20" color="muted" :weight="1.7" />
+            </view>
+            <text class="row-label">关于</text>
             <view class="grow" />
             <AppIcon name="chevron-right" :size="16" color="muted" :weight="1.9" />
           </view>
@@ -244,61 +256,20 @@ async function toggleLogin(): Promise<void> {
           </view>
         </view>
       </scroll-view>
-    </view>
-  </view>
+  </BottomSheet>
 </template>
 
 <style lang="scss" scoped>
-.sheet-layer {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  z-index: 90;
-}
-
-.sheet-mask {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  background: rgba(13, 14, 22, 0.42);
-  animation: mask-in 0.2s ease both;
-}
-
-.sheet {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 30px 30px 0 0;
-  background: var(--surface);
-  padding: 8px 20px calc(16px + constant(safe-area-inset-bottom));
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
-  box-shadow: 0 -24px 80px rgba(20, 18, 40, 0.22);
-  animation: sheet-up 0.26s cubic-bezier(0.2, 0.85, 0.25, 1) both;
-}
-
-.grabber {
-  width: 48px;
-  height: 4px;
-  margin: 0 auto 12px;
-  border-radius: 2px;
-  background: var(--line-strong);
-}
-
 .sheet-scroll {
-  max-height: 78vh;
+  max-height: 72vh;
 }
 
 .account {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 14px;
-  padding: 8px 2px 18px;
+  gap: 13px;
+  padding: 4px 0 16px;
 }
 
 .account-hover {
@@ -306,8 +277,8 @@ async function toggleLogin(): Promise<void> {
 }
 
 .guest-avatar {
-  width: 58px;
-  height: 58px;
+  width: 56px;
+  height: 56px;
   flex: none;
   display: flex;
   align-items: center;
@@ -318,7 +289,7 @@ async function toggleLogin(): Promise<void> {
 
 .guest-letter {
   color: #2f5429;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 500;
 }
 
@@ -329,7 +300,7 @@ async function toggleLogin(): Promise<void> {
 
 .account-name {
   display: block;
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 600;
   line-height: 1.25;
   color: var(--ink);
@@ -340,19 +311,19 @@ async function toggleLogin(): Promise<void> {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 7px;
-  margin-top: 5px;
+  gap: 6px;
+  margin-top: 4px;
 }
 
 .meta-dot {
-  width: 7px;
-  height: 7px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--ink);
 }
 
 .account-sub {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--ink-2);
   @include ellipsis;
 }
@@ -365,13 +336,16 @@ async function toggleLogin(): Promise<void> {
 }
 
 .actions {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  row-gap: 18px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: 20px;
   padding: 20px 0 18px;
 }
 
 .action {
+  width: calc(100% / 3);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -383,8 +357,8 @@ async function toggleLogin(): Promise<void> {
 
 .action-icon {
   position: relative;
-  width: 50px;
-  height: 50px;
+  width: 48px;
+  height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -413,19 +387,19 @@ async function toggleLogin(): Promise<void> {
 .action-label {
   margin-top: 7px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--ink-2);
 }
 
 .rows {
-  padding-top: 6px;
+  padding-top: 4px;
 }
 
 .row {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 14px;
-  height: 60px;
+  gap: 12px;
+  height: 56px;
 
   & + .row {
     border-top: 1px solid var(--line);
@@ -452,29 +426,11 @@ async function toggleLogin(): Promise<void> {
 }
 
 .row-label {
-  font-size: 16px;
+  font-size: 15.5px;
   color: var(--ink);
 }
 
 .row-label.is-danger {
   color: var(--danger);
-}
-
-@keyframes mask-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes sheet-up {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
 }
 </style>

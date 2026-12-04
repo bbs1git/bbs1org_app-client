@@ -4,6 +4,7 @@ import { onPageScroll, onShow } from '@dcloudio/uni-app'
 import EmptyState from '@/components/EmptyState.vue'
 import NavBar from '@/components/NavBar.vue'
 import TopicCard from '@/components/TopicCard.vue'
+import TopicList from '@/components/TopicList.vue'
 import { usePageChrome } from '@/composables/usePageChrome'
 import { clearHistory, readHistory } from '@/core/history'
 import { confirm, haptic, toast } from '@/core/ui'
@@ -48,9 +49,9 @@ async function clear(): Promise<void> {
         description="看过的主题会出现在这里，只保存在本机"
       />
 
-      <view v-else class="list">
-        <TopicCard v-for="topic in topics" :key="topic.id" :topic="topic" show-forum />
-      </view>
+      <TopicList v-else>
+        <TopicCard v-for="topic in topics" :key="topic.id" :topic="topic" />
+      </TopicList>
     </view>
   </view>
 </template>
@@ -59,10 +60,6 @@ async function clear(): Promise<void> {
 .body {
   flex: 1;
   padding-bottom: 28px;
-}
-
-.list {
-  background: var(--surface);
 }
 
 .clear {

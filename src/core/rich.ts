@@ -1,4 +1,4 @@
-import { baseUrl } from './config'
+import { assetBaseUrl } from './config'
 
 /**
  * 帖子正文是内核渲染好的 HTML，这里做两件客户端必须做的事。
@@ -16,7 +16,7 @@ const RELATIVE_ATTR = /(\s(?:src|href)=")\/(?!\/)/g
 
 function absolutizeHtml(html: string): string {
   if (!html) return ''
-  return html.replace(RELATIVE_ATTR, '$1' + baseUrl() + '/')
+  return html.replace(RELATIVE_ATTR, '$1' + assetBaseUrl() + '/')
 }
 
 const IMG_STYLE = 'max-width:100%;height:auto;border-radius:8px;'

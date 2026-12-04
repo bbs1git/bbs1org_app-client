@@ -21,6 +21,7 @@ export const routes = {
 } as const
 
 export type MainRoute = typeof routes.home | typeof routes.notifications | typeof routes.profile
+export type SearchField = 'title' | 'body' | 'reply'
 
 function query(params: Record<string, string | number | undefined>): string {
   const parts: string[] = []
@@ -53,8 +54,13 @@ export function openCreate(forumId?: number): void {
   uni.navigateTo({ url: routes.create + query({ forum_id: forumId }) })
 }
 
-export function openSearch(): void {
-  uni.navigateTo({ url: routes.search })
+export interface SearchOpenOptions {
+  q?: string
+  field?: SearchField
+}
+
+export function openSearch(options: SearchOpenOptions = {}): void {
+  uni.navigateTo({ url: routes.search + query({ q: options.q, field: options.field }) })
 }
 
 export function openSiteSettings(): void {

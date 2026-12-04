@@ -40,6 +40,9 @@ export interface Topic {
 export interface TopicDetail extends Topic {
   body: string
   body_html: string
+  favorited: boolean
+  like_count: number
+  liked: boolean
 }
 
 export interface Reply {
@@ -49,6 +52,8 @@ export interface Reply {
   author: Author
   body: string
   body_html: string
+  like_count: number
+  liked: boolean
   created_at: string
   updated_at: string
   url: string

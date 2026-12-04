@@ -15,19 +15,21 @@ import Avatar from '@/components/Avatar.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FloatingDock from '@/components/FloatingDock.vue'
 import LoadMore from '@/components/LoadMore.vue'
+import SearchSheet from '@/components/SearchSheet.vue'
 import TopicCard from '@/components/TopicCard.vue'
+import TopicList from '@/components/TopicList.vue'
 import TopicSkeleton from '@/components/TopicSkeleton.vue'
 import { usePageChrome } from '@/composables/usePageChrome'
-import { openCreate, openLogin, openSearch, routes } from '@/core/navigate'
+import { openCreate, openLogin, routes } from '@/core/navigate'
 import { readStore, writeStore } from '@/core/storage'
-import { actionSheet, toastError } from '@/core/ui'
+import { actionSheet, haptic, toastError } from '@/core/ui'
 import { useFeedStore } from '@/stores/feed'
 import { useNotificationStore } from '@/stores/notifications'
 import { useSiteStore } from '@/stores/site'
 import { useSessionStore } from '@/stores/session'
 import type { TopicSort } from '@/core/types'
 
-const HEADER_CONTENT_HEIGHT = 62
+const HEADER_CONTENT_HEIGHT = 68
 
 const { ui, scrolled, onScroll, scrollTo } = usePageChrome()
 const feed = useFeedStore()
@@ -40,6 +42,7 @@ const sort = ref<TopicSort>('comment')
 const lastScrollTop = ref(0)
 const announcementClosed = ref(false)
 const accountOpen = ref(false)
+const searchOpen = ref(false)
 
 const SORTS: { key: TopicSort; label: string }[] = [
   { key: 'comment', label: '最新回复' },
@@ -135,6 +138,23 @@ async function pickSort(): Promise<void> {
   switchFeed(forumId.value, SORTS[index].key)
 }
 
+/**
+ * 顶部信息条：滚动后点击先回顶部；已经在顶部时才执行原来的切版块/切排序。
+ * 这样标题和副标题都能当“回顶部”入口，又不会把原来的选择入口弄丢。
+ */
+function headerTap(target: 'forum' | 'sort'): void {
+  if (lastScrollTop.value > 8) {
+    haptic()
+    scrollTo(0)
+    return
+  }
+  if (target === 'forum') {
+    void pickForum()
+    return
+  }
+  void pickSort()
+}
+
 function closeAnnouncement(): void {
   announcementClosed.value = true
   writeStore('announcementClosed', site.announcement)
@@ -146,6 +166,11 @@ function compose(): void {
     return
   }
   openCreate(forumId.value > 0 ? forumId.value : undefined)
+}
+
+function openSearchSheet(): void {
+  accountOpen.value = false
+  searchOpen.value = true
 }
 
 async function refresh(): Promise<void> {
@@ -163,7 +188,7 @@ async function refresh(): Promise<void> {
       <view :style="{ height: ui.statusBarHeight + 'px' }" />
 
       <view class="header-row" :style="{ height: HEADER_CONTENT_HEIGHT + 'px' }">
-        <view class="header-main" hover-class="header-main-hover" @click="pickForum">
+        <view class="header-main" hover-class="header-main-hover" @click="headerTap('forum')">
           <view class="header-title-row">
             <text class="header-title">{{ headerTitle }}</text>
             <AppIcon
@@ -175,14 +200,14 @@ async function refresh(): Promise<void> {
             />
           </view>
 
-          <view class="header-meta" @click.stop="pickSort">
+          <view class="header-meta" @click.stop="headerTap('sort')">
             <view class="meta-dot" />
             <text class="meta-text">{{ headerSubtitle }}</text>
           </view>
         </view>
 
         <view class="header-actions">
-          <view class="icon-btn" hover-class="icon-btn-hover" @click="openSearch()">
+          <view class="icon-btn" hover-class="icon-btn-hover" @click="searchOpen = true">
             <AppIcon name="search" :size="22" color="ink" :weight="1.8" />
           </view>
 
@@ -195,7 +220,7 @@ async function refresh(): Promise<void> {
               :size="36"
             />
             <view v-else class="guest-avatar">
-              <AppIcon name="user" :size="19" color="ink2" :weight="1.9" />
+              <AppIcon name="user" :size="21" color="ink" :weight="1.8" />
             </view>
           </view>
         </view>
@@ -236,7 +261,7 @@ async function refresh(): Promise<void> {
         @action="refresh"
       />
 
-      <view v-else class="feed">
+      <TopicList v-else>
         <TopicCard
           v-for="topic in state.topics"
           :key="topic.id"
@@ -249,11 +274,12 @@ async function refresh(): Promise<void> {
           filled
           @retry="refresh"
         />
-      </view>
+      </TopicList>
     </view>
 
     <FloatingDock :refreshing="state.refreshing" @refresh="refresh" @account="accountOpen = true" />
-    <AccountSheet :open="accountOpen" @close="accountOpen = false" />
+    <AccountSheet :open="accountOpen" @close="accountOpen = false" @search="openSearchSheet" />
+    <SearchSheet :open="searchOpen" @close="searchOpen = false" />
   </view>
 </template>
 
@@ -293,8 +319,8 @@ async function refresh(): Promise<void> {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 10px;
-  padding: 0 14px 0 18px;
+  gap: 8px;
+  padding: 0 16px 0 18px;
 }
 
 .header-main {
@@ -314,15 +340,15 @@ async function refresh(): Promise<void> {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .header-title {
-  font-size: 23px;
+  font-size: 22px;
   font-weight: 700;
-  line-height: 1.18;
+  line-height: 1.2;
   color: var(--ink);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   max-width: 220px;
   @include ellipsis;
 }
@@ -331,19 +357,19 @@ async function refresh(): Promise<void> {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 7px;
-  margin-top: 3px;
+  gap: 6px;
+  margin-top: 4px;
 }
 
 .meta-dot {
-  width: 7px;
-  height: 7px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--ink);
 }
 
 .meta-text {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--ink-2);
   @include ellipsis;
 }
@@ -353,13 +379,13 @@ async function refresh(): Promise<void> {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 9px;
+  gap: 4px;
 }
 
 .icon-btn,
 .avatar-btn {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -378,7 +404,6 @@ async function refresh(): Promise<void> {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--surface-3);
 }
 
 .refresh-tip {
@@ -427,7 +452,7 @@ async function refresh(): Promise<void> {
 
 .body {
   flex: 1;
-  padding-bottom: 104px;
+  padding-bottom: 100px;
 }
 
 .notice {
@@ -435,18 +460,19 @@ async function refresh(): Promise<void> {
   flex-direction: row;
   align-items: flex-start;
   gap: $sp-2;
-  margin: 12px 14px;
-  padding: 12px 13px;
-  border-radius: 16px;
-  background: var(--accent-soft);
+  margin: 12px 18px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .notice-text {
   flex: 1;
   min-width: 0;
   font-size: $fs-sm;
-  line-height: 1.55;
-  color: var(--ink);
+  line-height: 1.5;
+  color: var(--ink-2);
 }
 
 .notice-close {
@@ -465,7 +491,4 @@ async function refresh(): Promise<void> {
   background: var(--surface-3);
 }
 
-.feed {
-  background: var(--surface);
-}
 </style>

@@ -60,6 +60,10 @@ const PATHS: Record<string, string> = {
   lock: 'M6.6 10.6h10.8a1.6 1.6 0 0 1 1.6 1.6v6.2a1.6 1.6 0 0 1-1.6 1.6H6.6A1.6 1.6 0 0 1 5 18.4v-6.2a1.6 1.6 0 0 1 1.6-1.6ZM8.4 10.6V7.9a3.6 3.6 0 1 1 7.2 0v2.7',
   upload: 'M12 16.4V4.6M7.4 9.2 12 4.6l4.6 4.6M4.6 19.4h14.8',
   bookmark: 'M6.6 4.6h10.8a1.6 1.6 0 0 1 1.6 1.6v13.4l-7-4.2-7 4.2V6.2a1.6 1.6 0 0 1 1.6-1.6Z',
+  heart:
+    'M20.8 8.8c0 5.1-8.8 10.2-8.8 10.2S3.2 13.9 3.2 8.8A4.8 4.8 0 0 1 12 6.2a4.8 4.8 0 0 1 8.8 2.6Z',
+  smile:
+    'M12 20.2a8.2 8.2 0 1 0 0-16.4 8.2 8.2 0 0 0 0 16.4ZM8.4 9.7h.01M15.6 9.7h.01M8.3 14.5c.9 1.4 2.1 2.1 3.7 2.1s2.8-.7 3.7-2.1',
   fire: 'M12 3.6s5.6 4.2 5.6 9a5.6 5.6 0 1 1-11.2 0c0-1.6.8-3.1 1.7-4.2.3 1.4 1.2 2.3 2.2 2.3 0-2.4 1.7-5 1.7-7.1Z',
   grid: 'M4.6 4.6h6v6h-6zM13.4 4.6h6v6h-6zM4.6 13.4h6v6h-6zM13.4 13.4h6v6h-6z',
   tag: 'M4.4 11V5.6A1.2 1.2 0 0 1 5.6 4.4H11l8.6 8.6a1.2 1.2 0 0 1 0 1.7l-5.3 5.3a1.2 1.2 0 0 1-1.7 0ZM8.1 8.1h.01',
@@ -74,7 +78,7 @@ const PATHS: Record<string, string> = {
 }
 
 /** 选中态用填充版本，形状不变，只是把描边填满 —— 比换一套图形克制，也更像原生。 */
-const FILLABLE = new Set(['home', 'bell', 'user', 'comment', 'bookmark', 'flame', 'fire'])
+const FILLABLE = new Set(['home', 'bell', 'user', 'comment', 'bookmark', 'heart', 'flame', 'fire'])
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 

@@ -15,8 +15,14 @@ import { readStore, writeStore } from './storage'
 
 const DEFAULT_BASE_URL = 'https://bbs1.org'
 
+/**
+ * 预览模式：接口跟页面同源，交给 Vite / 网关转发。
+ * 线下的 H5 预览和局域网手机调试用这个，避免把 127.0.0.1 编译进页面。
+ */
+const SAME_ORIGIN = import.meta.env.VITE_API_BASE_URL === 'same-origin'
+
 /** 编译期注入的站点地址。没设就是空串，会被下面的 || 跳过。 */
-const BUILD_BASE_URL = normalize(import.meta.env.VITE_API_BASE_URL || '')
+const BUILD_BASE_URL = SAME_ORIGIN ? '' : normalize(import.meta.env.VITE_API_BASE_URL || '')
 
 /**
  * 客户端版本。发版时改这里，同时把 manifest.json 里的 versionName 改成一样的值 ——
@@ -34,6 +40,7 @@ export const API_PREFIX = '/api/v1'
  * 两处不一致会让「恢复默认」恢复到一个谁也没想到的地址。
  */
 export function defaultBaseUrl(): string {
+  if (SAME_ORIGIN && typeof window !== 'undefined') return window.location.origin
   return BUILD_BASE_URL || DEFAULT_BASE_URL
 }
 
@@ -42,6 +49,15 @@ export function baseUrl(): string {
   const stored = readStore<string>('baseUrl', '')
   cached = normalize(stored) || defaultBaseUrl()
   return cached
+}
+
+/**
+ * 正文资源地址。同源预览时接口走本地代理，但 /app 下的表情、附件没有代理，
+ * 仍应回落到站点本身，否则图片会请求预览域名并 404。
+ */
+export function assetBaseUrl(): string {
+  if (SAME_ORIGIN) return DEFAULT_BASE_URL
+  return baseUrl()
 }
 
 export function setBaseUrl(url: string): string {

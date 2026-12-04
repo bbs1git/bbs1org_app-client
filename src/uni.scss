@@ -32,8 +32,9 @@ $r-lg: 20px;
 $r-full: 999px;
 
 // 正文字体栈：中文优先落到系统黑体，各端都不外链字体文件（小程序也加载不了）。
-$font-body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
-  'Helvetica Neue', Helvetica, Arial, sans-serif;
+$font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB',
+  'Noto Sans CJK SC', 'Noto Sans SC', 'Source Han Sans SC', 'Microsoft YaHei', 'Helvetica Neue',
+  Helvetica, Arial, sans-serif;
 // 数字与 ID 用等宽，楼层号、浏览量对齐时才稳。
 $font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
@@ -43,23 +44,24 @@ $font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberatio
  * 否则 html/body 的背景拿不到 --bg。
  */
 @mixin light-tokens {
-  --bg: #f4f5f9;
+  --bg: #f4f5f7;
   --surface: #ffffff;
-  --surface-2: #f8f8fc;
-  --surface-3: #eeeef6;
-  --ink: #1c1d23;
-  --ink-2: #5e606d;
-  --muted: #8f919e;
-  --line: #ececf2;
-  --line-strong: #dcdce6;
-  --accent: #6557d9;
-  --accent-press: #5448c7;
+  --surface-2: #f7f7f9;
+  --surface-3: #efeff3;
+  --ink: #1a1b20;
+  --ink-2: #555861;
+  --muted: #70727d;
+  --line: #ececf0;
+  --line-strong: #dadbe2;
+  --line-list: #c9c7cf;
+  --accent: #1f883d;
+  --accent-press: #176f31;
   --accent-ink: #ffffff;
-  --accent-soft: #efedff;
+  --accent-soft: #eaf6ee;
   --danger: #d64a4a;
   --warn: #b26a00;
-  --shadow-card: 0 1px 2px rgba(20, 20, 40, 0.04);
-  --shadow-float: 0 18px 48px rgba(29, 25, 64, 0.18);
+  --shadow-card: 0 1px 2px rgba(20, 20, 35, 0.04);
+  --shadow-float: 0 12px 32px rgba(20, 20, 40, 0.14);
 }
 
 /**
@@ -72,14 +74,15 @@ $font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberatio
   --surface-2: #1e1f27;
   --surface-3: #262832;
   --ink: #f1f1f5;
-  --ink-2: #b9bac6;
-  --muted: #8c8e9d;
+  --ink-2: #c4c5ce;
+  --muted: #a3a5b2;
   --line: #292b35;
   --line-strong: #353744;
-  --accent: #a79bff;
-  --accent-press: #beb5ff;
-  --accent-ink: #1a1630;
-  --accent-soft: #272343;
+  --line-list: #41434f;
+  --accent: #6dd58c;
+  --accent-press: #82de9e;
+  --accent-ink: #0b2613;
+  --accent-soft: #1b3a27;
   --danger: #ff8a8a;
   --warn: #f2b35f;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.38);

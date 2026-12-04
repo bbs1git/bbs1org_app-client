@@ -12,7 +12,6 @@ withDefaults(defineProps<{ count?: number }>(), { count: 5 })
       <view class="skeleton skeleton-avatar" />
       <view class="skeleton-main">
         <view class="skeleton skeleton-title" />
-        <view class="skeleton skeleton-line" style="width: 72%" />
         <view class="skeleton-foot">
           <view class="skeleton skeleton-meta" />
           <view class="skeleton skeleton-time" />
@@ -31,25 +30,24 @@ withDefaults(defineProps<{ count?: number }>(), { count: 5 })
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  gap: 14px;
-  padding: 17px 16px 15px;
+  gap: 13px;
+  padding: 11px 15px 12px;
   position: relative;
 
   & + .skeleton-row::before {
     content: '';
     position: absolute;
-    left: 72px;
-    right: 16px;
+    left: 0;
+    right: 0;
     top: 0;
     height: 1px;
-    background: var(--line);
-    transform: scaleY(0.5);
+    background: var(--line-list);
   }
 }
 
 .skeleton-avatar {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   flex: none;
 }
@@ -60,14 +58,9 @@ withDefaults(defineProps<{ count?: number }>(), { count: 5 })
 }
 
 .skeleton-title {
-  height: 16px;
-  width: 86%;
-  margin-bottom: 8px;
-}
-
-.skeleton-line {
-  height: 15px;
-  margin-bottom: 4px;
+  height: 17px;
+  width: 92%;
+  margin-bottom: 7px;
 }
 
 .skeleton-foot {
@@ -75,7 +68,7 @@ withDefaults(defineProps<{ count?: number }>(), { count: 5 })
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  margin-top: 12px;
+  margin-top: 3px;
 }
 
 .skeleton-meta {

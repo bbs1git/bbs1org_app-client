@@ -142,6 +142,11 @@ async function submit(): Promise<void> {
     })
     // 本地缓存的列表里没有这一条，标成未加载，回首页会重新拉
     feed.invalidate()
+    if (result.handled || !result.topic_id) {
+      toast(result.message || '内容已提交审核')
+      setTimeout(() => uni.reLaunch({ url: routes.home }), 1200)
+      return
+    }
     toastSuccess('发布成功')
     // 用 redirectTo 而不是 navigateTo：发完不该还能「返回」到空白的编辑页
     setTimeout(() => {

@@ -19,16 +19,12 @@ import type { Topic } from '@/core/types'
 const props = withDefaults(
   defineProps<{
     topic: Topic
-    /** 跨版块的列表（搜索、最新）要标出所属版块；版块内的列表不用 */
-    showForum?: boolean
-    /** 用户主页那种窄列表，隐去作者行 */
-    hideAuthor?: boolean
     /** 搜索关键词。给了就把标题和摘要里命中的片段标出来 */
     keyword?: string
     /** 命中回复时的那层回复片段，搜索页按 field 决定给不给 */
     replyExcerpt?: string
   }>(),
-  { showForum: false, hideAuthor: false, keyword: '', replyExcerpt: '' },
+  { keyword: '', replyExcerpt: '' },
 )
 
 const ui = useUiStore()
@@ -47,9 +43,6 @@ const titleStyle = computed(() => {
   return style
 })
 
-/** 摘要里的换行会撑高卡片，压成一行空格。命中回复的片段同理。 */
-const excerpt = computed(() => (props.topic.excerpt || '').replace(/\s+/g, ' ').trim())
-
 const replyExcerpt = computed(() => (props.replyExcerpt || '').replace(/\s+/g, ' ').trim())
 
 /**
@@ -61,11 +54,7 @@ const keyword = computed(() => props.keyword.trim())
 
 const titleParts = computed(() => splitHighlight(props.topic.title, keyword.value))
 
-const excerptParts = computed(() => splitHighlight(excerpt.value, keyword.value))
-
 const replyParts = computed(() => splitHighlight(replyExcerpt.value, keyword.value))
-
-const hasHead = computed(() => props.showForum || props.topic.is_pinned)
 
 /** 列表按最后回复排序，所以时间也跟最后回复走；没人回过才回落到发布时间。 */
 const timeText = computed(() => relativeTime(props.topic.last_reply_at || props.topic.created_at))
@@ -82,22 +71,18 @@ function open(): void {
       :src="topic.author.avatar_url"
       :name="topic.author.username"
       :seed="topic.author.id"
-      :size="42"
+      :size="40"
     />
 
     <view class="topic-main">
-      <view v-if="hasHead" class="topic-head">
-        <text v-if="showForum && topic.forum.name" class="tag tag-forum">{{ topic.forum.name }}</text>
-        <text v-if="topic.is_pinned" class="tag tag-pin">置顶</text>
+      <view class="topic-title-row">
+        <text class="topic-title" :style="titleStyle">
+          <text v-for="(part, index) in titleParts" :key="index" :class="{ 'hl-hit': part.hit }">{{ part.text }}</text>
+        </text>
+        <view v-if="topic.is_pinned" class="topic-tags">
+          <text v-if="topic.is_pinned" class="tag tag-pin">置顶</text>
+        </view>
       </view>
-
-      <text class="topic-title" :style="titleStyle">
-        <text v-for="(part, index) in titleParts" :key="index" :class="{ 'hl-hit': part.hit }">{{ part.text }}</text>
-      </text>
-
-      <text v-if="excerpt" class="topic-excerpt">
-        <text v-for="(part, index) in excerptParts" :key="index" :class="{ 'hl-hit': part.hit }">{{ part.text }}</text>
-      </text>
 
       <view v-if="replyExcerpt" class="topic-match">
         <text class="topic-match-tag">命中回复</text>
@@ -107,7 +92,7 @@ function open(): void {
       </view>
 
       <view class="topic-foot">
-        <text v-if="!hideAuthor" class="topic-author">{{ topic.author.username }}</text>
+        <text class="topic-author">{{ topic.author.username }}</text>
 
         <view class="stat">
           <AppIcon name="comment" :size="14" :weight="1.7" />
@@ -127,21 +112,19 @@ function open(): void {
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  gap: 14px;
+  gap: 13px;
   background: var(--surface);
-  padding: 16px;
+  padding: 11px 15px 12px;
   position: relative;
 
   &::after {
     content: '';
     position: absolute;
-    left: 72px;
-    right: 16px;
+    left: 15px;
+    right: 15px;
     bottom: 0;
     height: 1px;
-    background: var(--line);
-    transform: scaleY(0.5);
-    transform-origin: 0 50%;
+    background: var(--line-list);
   }
 }
 
@@ -156,15 +139,24 @@ function open(): void {
 .topic-main {
   flex: 1;
   min-width: 0;
-  padding-bottom: 2px;
 }
 
-.topic-head {
+.topic-title-row {
   display: flex;
   flex-direction: row;
-  align-items: center;
+  align-items: flex-end;
   gap: 6px;
-  margin-bottom: 5px;
+}
+
+.topic-tags {
+  flex: none;
+  max-width: 104px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-bottom: 2px;
 }
 
 .tag {
@@ -178,12 +170,6 @@ function open(): void {
   flex: none;
 }
 
-.tag-forum {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-}
-
 .tag-pin {
   background: var(--surface-3);
   color: var(--warn);
@@ -191,20 +177,14 @@ function open(): void {
 }
 
 .topic-title {
+  flex: 1;
+  min-width: 0;
   display: block;
   font-size: 16.5px;
-  font-weight: 500;
-  line-height: 1.45;
+  font-weight: 600;
+  line-height: 1.42;
   color: var(--ink);
-  @include clamp-lines(2);
-}
-
-.topic-excerpt {
-  display: block;
-  margin-top: 5px;
-  font-size: $fs-sm;
-  line-height: 1.55;
-  color: var(--muted);
+  letter-spacing: -0.012em;
   @include clamp-lines(2);
 }
 
@@ -251,14 +231,14 @@ function open(): void {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 10px;
-  margin-top: 12px;
+  gap: 7px;
+  margin-top: 5px;
 }
 
 .topic-author {
   font-size: 13px;
   color: var(--muted);
-  max-width: 130px;
+  max-width: 120px;
   @include ellipsis;
 }
 
@@ -266,6 +246,7 @@ function open(): void {
   font-size: 12.5px;
   color: var(--muted);
   flex: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat {
@@ -280,5 +261,6 @@ function open(): void {
   font-size: 12.5px;
   color: var(--muted);
   font-family: $font-mono;
+  font-variant-numeric: tabular-nums;
 }
 </style>

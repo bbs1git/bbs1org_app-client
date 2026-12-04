@@ -44,22 +44,51 @@ export interface CreateTopicForm {
   body: string
 }
 
+/** 审核插件拦下内容时会返回 handled/pending，而不是 topic_id。 */
+export interface ModerationResult {
+  handled?: boolean
+  pending?: boolean
+  redirect?: string
+  message?: string
+}
+
 /** 服务端只回 ID 和地址，不回整个主题：省一次序列化，列表刷新由调用方决定。 */
-export interface CreateTopicResult {
-  topic_id: number
-  url: string
+export interface CreateTopicResult extends ModerationResult {
+  topic_id?: number
+  url?: string
 }
 
 export async function createTopic(form: CreateTopicForm): Promise<CreateTopicResult> {
   return post<CreateTopicResult>('/topics', form)
 }
 
-export interface CreateReplyResult {
-  reply_id: number
-  floor: number
-  url: string
+export interface CreateReplyResult extends ModerationResult {
+  reply_id?: number
+  floor?: number
+  url?: string
 }
 
 export async function createReply(topicId: number, body: string): Promise<CreateReplyResult> {
   return post<CreateReplyResult>('/topics/' + topicId + '/replies', { body })
+}
+
+export interface FavoriteResult {
+  favorited: boolean
+  message: string
+}
+
+export async function toggleTopicFavorite(topicId: number): Promise<FavoriteResult> {
+  return post<FavoriteResult>('/topics/' + topicId + '/favorite')
+}
+
+export type LikeTarget = 'topic' | 'reply'
+
+export interface LikeResult {
+  liked: boolean
+  count: number
+  message: string
+}
+
+export async function toggleLike(type: LikeTarget, id: number): Promise<LikeResult> {
+  return post<LikeResult>('/likes', { type, id })
 }

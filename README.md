@@ -65,6 +65,7 @@ npm 上的 `latest` 标签指向的是 **Vue 2** 那条线，混进来会和 `vu
 | 启用 `app_api` 插件 | 后台插件管理。改过插件代码或表结构要「停用再启用」，光保存不会重跑安装 |
 | 关掉 CORS 限制或加白名单 | 插件配置 `cors_origins`。H5 端跨域时必填；App 和小程序不受同源策略约束 |
 | 打开上传 | 插件配置 `upload_enabled`，并启用 `attachment_upload` 插件 |
+| 收藏 / 点赞 / 图片表情 | 分别启用 `topic_favorites`、`like_coin`、`editor_emoji` 插件 |
 | 微信登录（可选） | 插件配置里填 `wechat_appid` / `wechat_secret`；小程序还要在公众平台把接口域名配成 request 合法域名 |
 
 客户端默认连 `https://bbs1.org`。改地址有两个入口：

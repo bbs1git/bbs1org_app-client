@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue'
 import { onLoad, onPageScroll, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import AppIcon from '@/components/AppIcon.vue'
-import Avatar from '@/components/Avatar.vue'
 import Composer from '@/components/Composer.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadMore from '@/components/LoadMore.vue'
 import NavBar from '@/components/NavBar.vue'
+import ReplyList from '@/components/ReplyList.vue'
+import ReplyRow from '@/components/ReplyRow.vue'
 import RichContent from '@/components/RichContent.vue'
-import { createReply, fetchTopic } from '@/api/topics'
+import { createReply, fetchTopic, toggleLike, toggleTopicFavorite } from '@/api/topics'
 import { usePageChrome } from '@/composables/usePageChrome'
 import { highlightColor, highlightLarge, readableHighlight } from '@/core/color'
+import { ApiError, ErrCode } from '@/core/errors'
 import { compactNumber, fullTime, relativeTime } from '@/core/format'
 import { recordHistory } from '@/core/history'
 import { openLogin, openUser, pageQuery } from '@/core/navigate'
 import { copyText } from '@/core/platform'
-import { toast, toastError, toastSuccess } from '@/core/ui'
+import { haptic, toast, toastError, toastSuccess, withLoading } from '@/core/ui'
 import { useSessionStore } from '@/stores/session'
 import { useSiteStore } from '@/stores/site'
 import type { Reply, TopicDetail } from '@/core/types'
@@ -42,7 +44,19 @@ const refreshing = ref(false)
 const error = ref('')
 const loaded = ref(false)
 const composerOpen = ref(false)
+const composerInitial = ref('')
+const composerPlaceholder = ref('写下你的回复…支持 Markdown')
 const sending = ref(false)
+const favoriteBusy = ref(false)
+const topicLikeBusy = ref(false)
+const replyLikeBusy = ref<Record<number, boolean>>({})
+const pagerOpen = ref(false)
+const jumpLoading = ref(false)
+const jumpInput = ref('')
+const currentPage = ref(1)
+const pageTops = ref<number[]>([])
+const lastScrollTop = ref(0)
+const instance = getCurrentInstance()
 
 const titleStyle = computed(() => {
   if (!topic.value) return {}
@@ -71,6 +85,30 @@ const maxReply = computed(() => site.config?.limits.reply_body_max_length || 500
 const minReply = computed(() => site.config?.limits.reply_body_min_length || 1)
 const uploadEnabled = computed(() => !!site.config?.upload.enabled)
 const uploadMaxMb = computed(() => Number(site.config?.upload.max_mb) || 0)
+const pageSize = computed(() => {
+  const configured = Number(site.config?.limits?.replies_per_page)
+  return Math.min(50, Math.max(1, configured || 20))
+})
+const totalPages = computed(() => {
+  const total = Number(topic.value?.reply_count) || 0
+  return Math.max(1, Math.ceil(total / pageSize.value))
+})
+const hasPager = computed(() => !!topic.value && replies.value.length > 0 && totalPages.value > 1)
+const pagerPages = computed(() => {
+  const total = totalPages.value
+  const count = Math.min(15, total)
+  const start = Math.min(
+    Math.max(1, currentPage.value - Math.floor(count / 2)),
+    Math.max(1, total - count + 1),
+  )
+  return Array.from({ length: count }, (_, index) => start + index)
+})
+const pageRange = computed(() => {
+  const total = Number(topic.value?.reply_count) || 0
+  const start = (currentPage.value - 1) * pageSize.value + 1
+  const end = Math.min(total, currentPage.value * pageSize.value)
+  return start + '–' + end + ' 条回复'
+})
 
 onLoad(async (options: Record<string, string> | undefined) => {
   const query = options || pageQuery<{ id?: string }>()
@@ -84,7 +122,16 @@ onLoad(async (options: Record<string, string> | undefined) => {
   await load(true)
 })
 
-onPageScroll(onScroll)
+onPageScroll((event) => {
+  lastScrollTop.value = event.scrollTop
+  onScroll(event)
+  syncCurrentPage(event.scrollTop)
+})
+
+watch(
+  () => replies.value.length,
+  () => schedulePageMeasure(),
+)
 
 onReachBottom(() => {
   if (hasMore.value && !loading.value && !refreshing.value) void load(false)
@@ -106,6 +153,7 @@ async function load(first: boolean): Promise<void> {
     const payload = await fetchTopic(topicId.value, {
       cursor: first ? undefined : cursor.value || undefined,
       order: order.value,
+      limit: pageSize.value,
     })
     topic.value = payload.topic
     if (first) recordHistory(payload.topic)
@@ -114,6 +162,8 @@ async function load(first: boolean): Promise<void> {
     cursor.value = payload.next_cursor || ''
     hasMore.value = !!payload.has_more && !!payload.next_cursor
     loaded.value = true
+    if (first) currentPage.value = 1
+    schedulePageMeasure()
   } catch (error_) {
     if (first) error.value = error_ instanceof Error ? error_.message : '加载失败'
     else toastError(error_)
@@ -125,6 +175,9 @@ async function load(first: boolean): Promise<void> {
 /** 换排序、发完回复都走这里：清空重来，避免新旧顺序的数据混在一起。 */
 async function reload(): Promise<void> {
   refreshing.value = true
+  pagerOpen.value = false
+  currentPage.value = 1
+  pageTops.value = []
   cursor.value = ''
   hasMore.value = false
   replies.value = []
@@ -136,9 +189,126 @@ async function reload(): Promise<void> {
 }
 
 function toggleOrder(): void {
+  pagerOpen.value = false
   order.value = order.value === 'asc' ? 'desc' : 'asc'
   uni.pageScrollTo({ scrollTop: 0, duration: 200 })
   void reload()
+}
+
+function schedulePageMeasure(): void {
+  nextTick(() => {
+    void measurePageTops()
+    setTimeout(() => {
+      void measurePageTops()
+    }, 360)
+  })
+}
+
+function measurePageTops(): Promise<void> {
+  return new Promise((resolve) => {
+    const query = uni.createSelectorQuery()
+    if (instance?.proxy) query.in(instance.proxy as never)
+    query
+      .selectAll('.page-anchor')
+      .boundingClientRect((result) => {
+        const rects = Array.isArray(result) ? result : []
+        pageTops.value = rects.map((rect) => {
+          const top = Number((rect as { top?: number }).top) || 0
+          return Math.max(0, top + lastScrollTop.value)
+        })
+        syncCurrentPage(lastScrollTop.value)
+        resolve()
+      })
+      .exec()
+  })
+}
+
+function syncCurrentPage(scrollTop: number): void {
+  if (!hasPager.value || !pageTops.value.length) return
+  const threshold = scrollTop + ui.navHeight + 26
+  let page = 1
+  for (let index = 0; index < pageTops.value.length; index += 1) {
+    if (pageTops.value[index] <= threshold) page = index + 1
+  }
+  currentPage.value = Math.min(page, totalPages.value)
+}
+
+async function scrollToPage(page: number): Promise<boolean> {
+  if (!pageTops.value[page - 1]) await measurePageTops()
+  const top = pageTops.value[page - 1]
+  if (typeof top !== 'number') return false
+  uni.pageScrollTo({
+    scrollTop: Math.max(0, top - ui.navHeight - 12),
+    duration: 260,
+  })
+  currentPage.value = page
+  return true
+}
+
+function togglePager(): void {
+  if (jumpLoading.value) return
+  haptic()
+  pagerOpen.value = !pagerOpen.value
+}
+
+function stepPage(delta: number): void {
+  if (jumpLoading.value) return
+  const next = currentPage.value + delta
+  if (next < 1 || next > totalPages.value) return
+  void jumpToPage(next)
+}
+
+async function jumpToPage(page: number): Promise<void> {
+  if (jumpLoading.value) return
+  const target = Math.min(totalPages.value, Math.max(1, Math.floor(page)))
+  pagerOpen.value = false
+  jumpInput.value = ''
+  haptic()
+
+  const loadedEnough = replies.value.length >= target * pageSize.value || !hasMore.value
+  if (loadedEnough) {
+    schedulePageMeasure()
+    await nextTick()
+    if (!(await scrollToPage(target))) toast('这一页暂时没有内容')
+    return
+  }
+
+  jumpLoading.value = true
+  try {
+    await withLoading(async () => {
+      let guard = 0
+      while (
+        replies.value.length < target * pageSize.value &&
+        hasMore.value &&
+        guard < target + 2
+      ) {
+        const before = replies.value.length
+        await load(false)
+        guard += 1
+        if (replies.value.length === before) break
+      }
+      schedulePageMeasure()
+      await nextTick()
+      await measurePageTops()
+      if (!(await scrollToPage(target))) toast('这一页暂时没有内容')
+      await new Promise((resolve) => setTimeout(resolve, 280))
+    }, '载入第 ' + target + ' 页')
+  } finally {
+    jumpLoading.value = false
+  }
+}
+
+function jumpToInput(): void {
+  const page = Number(jumpInput.value)
+  if (!Number.isFinite(page) || page < 1) {
+    toast('请输入有效页码')
+    return
+  }
+  if (page > totalPages.value) {
+    toast('最多只有 ' + totalPages.value + ' 页')
+    return
+  }
+  void jumpToPage(page)
 }
 
 function openComposer(): void {
@@ -150,7 +320,114 @@ function openComposer(): void {
     toast(replyHint.value)
     return
   }
+  composerInitial.value = ''
+  composerPlaceholder.value = '写下你的回复…支持 Markdown'
   composerOpen.value = true
+}
+
+function replyTo(reply: Reply): void {
+  if (!session.loggedIn) {
+    openLogin()
+    return
+  }
+  if (!canReply.value) {
+    toast(replyHint.value)
+    return
+  }
+  composerInitial.value = '@' + reply.author.username + ' #' + reply.floor + ' '
+  composerPlaceholder.value = '回复 #' + reply.floor + ' · ' + reply.author.username
+  composerOpen.value = true
+}
+
+async function toggleFavorite(): Promise<void> {
+  if (!session.loggedIn) {
+    openLogin()
+    return
+  }
+  if (!topic.value || favoriteBusy.value) return
+  haptic()
+  favoriteBusy.value = true
+  try {
+    const result = await toggleTopicFavorite(topic.value.id)
+    topic.value = { ...topic.value, favorited: result.favorited }
+    toast(result.message)
+  } catch (error) {
+    actionError(error, '收藏失败', 'favorite')
+  } finally {
+    favoriteBusy.value = false
+  }
+}
+
+async function likeTopic(): Promise<void> {
+  if (!session.loggedIn) {
+    openLogin()
+    return
+  }
+  if (!topic.value || topicLikeBusy.value) return
+  if (topic.value.author.id === session.user?.id) {
+    toast('不能给自己的主题点赞')
+    return
+  }
+  haptic()
+  topicLikeBusy.value = true
+  try {
+    const result = await toggleLike('topic', topic.value.id)
+    topic.value = { ...topic.value, liked: result.liked, like_count: result.count }
+    toast(result.message)
+  } catch (error) {
+    actionError(error, '点赞失败', 'like')
+  } finally {
+    topicLikeBusy.value = false
+  }
+}
+
+async function likeReply(reply: Reply): Promise<void> {
+  if (!session.loggedIn) {
+    openLogin()
+    return
+  }
+  if (replyLikeBusy.value[reply.id]) return
+  if (reply.author.id === session.user?.id) {
+    toast('不能给自己的回帖点赞')
+    return
+  }
+  haptic()
+  replyLikeBusy.value = { ...replyLikeBusy.value, [reply.id]: true }
+  try {
+    const result = await toggleLike('reply', reply.id)
+    replies.value = replies.value.map((item) =>
+      item.id === reply.id ? { ...item, liked: result.liked, like_count: result.count } : item,
+    )
+    toast(result.message)
+  } catch (error) {
+    actionError(error, '点赞失败', 'like')
+  } finally {
+    replyLikeBusy.value = { ...replyLikeBusy.value, [reply.id]: false }
+  }
+}
+
+/**
+ * 升级站点后，旧版 app_api 仍然会把收藏/点赞判成 404 或 405。
+ * 这两类错误不是用户操作问题，直接告诉他去升级插件，别只弹“接口不存在”。
+ */
+function actionError(error: unknown, fallback: string, feature: 'favorite' | 'like'): void {
+  if (error instanceof ApiError) {
+    if (error.code === ErrCode.NOT_FOUND || error.code === ErrCode.METHOD) {
+      toast('站点 App 接口版本过旧，请更新并重新启用 app_api 插件')
+      return
+    }
+    if (error.code === ErrCode.FORBIDDEN) {
+      if (feature === 'like' && /点赞功能/.test(error.message)) {
+        toast('点赞需要站点启用 like_coin 插件')
+        return
+      }
+      if (feature === 'favorite' && /收藏功能/.test(error.message)) {
+        toast('收藏需要站点启用 topic_favorites 插件')
+        return
+      }
+    }
+  }
+  toastError(error, fallback)
 }
 
 async function submit(body: string): Promise<void> {
@@ -161,8 +438,15 @@ async function submit(body: string): Promise<void> {
   }
   sending.value = true
   try {
-    await createReply(topicId.value, body)
+    const result = await createReply(topicId.value, body)
     composerOpen.value = false
+    composerInitial.value = ''
+    composerPlaceholder.value = '写下你的回复…支持 Markdown'
+    if (result.handled || !result.reply_id) {
+      toast(result.message || '回复已提交审核')
+      await reload()
+      return
+    }
     toastSuccess('回复成功')
     // 新回复的楼层要服务端算过才准，所以整页重拉而不是本地插一条
     await reload()
@@ -211,12 +495,10 @@ async function share(): Promise<void> {
 
       <template v-else>
         <view class="head">
-          <view v-if="topic.is_pinned || topic.forum.name" class="head-tags">
-            <text class="tag tag-forum">{{ topic.forum.name }}</text>
+          <view class="head-line">
+            <text class="head-title" :style="titleStyle">{{ topic.title }}</text>
             <text v-if="topic.is_pinned" class="tag tag-pin">置顶</text>
           </view>
-
-          <text class="head-title" :style="titleStyle">{{ topic.title }}</text>
 
           <view class="head-author" @click="openUser(topic.author.id)">
             <Avatar
@@ -235,6 +517,41 @@ async function share(): Promise<void> {
 
           <view class="head-content">
             <RichContent :html="topic.body_html" :text="topic.body" />
+          </view>
+
+          <view class="head-actions">
+            <view
+              class="head-action"
+              :class="{ 'is-active': topic.favorited, 'is-busy': favoriteBusy }"
+              hover-class="head-action-hover"
+              @click="toggleFavorite"
+            >
+              <AppIcon
+                name="bookmark"
+                :size="16"
+                :color="topic.favorited ? 'accent' : 'muted'"
+                :filled="topic.favorited"
+                :weight="1.8"
+              />
+              <text class="head-action-text">{{ topic.favorited ? '已收藏' : '收藏' }}</text>
+            </view>
+
+            <view
+              class="head-action"
+              :class="{ 'is-active': topic.liked, 'is-busy': topicLikeBusy }"
+              hover-class="head-action-hover"
+              @click="likeTopic"
+            >
+              <AppIcon
+                name="heart"
+                :size="16"
+                :color="topic.liked ? 'accent' : 'muted'"
+                :filled="topic.liked"
+                :weight="1.8"
+              />
+              <text class="head-action-text">{{ topic.liked ? '已赞' : '点赞' }}</text>
+              <text v-if="topic.like_count > 0" class="head-action-count">{{ topic.like_count }}</text>
+            </view>
           </view>
         </view>
 
@@ -258,29 +575,31 @@ async function share(): Promise<void> {
           @action="openComposer"
         />
 
-        <view v-else class="replies">
-          <view v-for="reply in replies" :key="reply.id" class="reply">
-            <view @click="openUser(reply.author.id)">
-              <Avatar
-                :src="reply.author.avatar_url"
-                :name="reply.author.username"
-                :seed="reply.author.id"
-                :size="34"
-              />
+        <ReplyList v-else>
+          <view v-if="hasPager" class="page-anchor page-anchor-first" />
+          <template v-for="(reply, index) in replies" :key="reply.id">
+            <view v-if="index > 0 && index % pageSize === 0" class="page-anchor">
+              <view class="page-anchor-line" />
+              <text class="page-anchor-label">第 {{ index / pageSize + 1 }} 页</text>
+              <view class="page-anchor-line" />
             </view>
-            <view class="reply-main">
-              <view class="reply-head">
-                <text class="reply-name" @click="openUser(reply.author.id)">{{ reply.author.username }}</text>
-                <text class="reply-floor mono">#{{ reply.floor }}</text>
-                <view class="grow" />
-                <text class="reply-time">{{ relativeTime(reply.created_at) }}</text>
-              </view>
-              <view class="reply-body">
-                <RichContent :html="reply.body_html" :text="reply.body" />
-              </view>
-            </view>
-          </view>
-        </view>
+            <ReplyRow
+              :author="reply.author"
+              :name="reply.author.username"
+              :meta="'#' + reply.floor"
+              :time="relativeTime(reply.created_at)"
+              :body-html="reply.body_html"
+              :body-text="reply.body"
+              actions
+              :liked="reply.liked"
+              :like-count="reply.like_count"
+              :like-busy="!!replyLikeBusy[reply.id]"
+              @author="openUser(reply.author.id)"
+              @reply="replyTo(reply)"
+              @like="likeReply(reply)"
+            />
+          </template>
+        </ReplyList>
 
         <LoadMore
           v-if="replies.length"
@@ -293,8 +612,102 @@ async function share(): Promise<void> {
       </template>
     </view>
 
+    <view v-if="hasPager" class="pager-dock">
+      <view
+        v-if="pagerOpen"
+        class="pager-backdrop"
+        @click="pagerOpen = false"
+        @touchmove.stop.prevent
+      />
+
+      <view v-if="pagerOpen" class="pager-panel">
+        <view class="pager-panel-head">
+          <text class="pager-panel-title">跳到页码</text>
+          <text class="pager-panel-meta">共 {{ totalPages }} 页</text>
+        </view>
+
+        <view class="pager-step">
+          <view
+            class="pager-nav"
+            :class="{ 'is-disabled': currentPage <= 1 }"
+            hover-class="pager-nav-hover"
+            @click="stepPage(-1)"
+          >
+            <AppIcon name="chevron-left" :size="17" color="ink2" :weight="1.9" />
+          </view>
+          <view class="pager-position">
+            <text class="pager-position-main">第 {{ currentPage }} 页</text>
+            <text class="pager-position-sub">{{ pageRange }}</text>
+          </view>
+          <view
+            class="pager-nav"
+            :class="{ 'is-disabled': currentPage >= totalPages }"
+            hover-class="pager-nav-hover"
+            @click="stepPage(1)"
+          >
+            <AppIcon name="chevron-right" :size="17" color="ink2" :weight="1.9" />
+          </view>
+        </view>
+
+        <view class="pager-grid">
+          <view
+            v-for="page in pagerPages"
+            :key="page"
+            class="pager-cell"
+            :class="{ 'is-current': page === currentPage }"
+            hover-class="pager-cell-hover"
+            @click="jumpToPage(page)"
+          >
+            <text class="pager-cell-text">{{ page }}</text>
+          </view>
+        </view>
+
+        <view class="pager-jump">
+          <input
+            v-model="jumpInput"
+            class="pager-input"
+            type="number"
+            :disabled="jumpLoading"
+            placeholder="输入页码"
+            confirm-type="go"
+            @confirm="jumpToInput"
+          />
+          <view
+            class="pager-go"
+            :class="{ 'is-busy': jumpLoading }"
+            hover-class="pager-go-hover"
+            @click="jumpToInput"
+          >
+            <text class="pager-go-text">{{ jumpLoading ? '载入中' : '前往' }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view
+        class="pager-capsule"
+        :class="{ 'is-open': pagerOpen }"
+        hover-class="pager-capsule-hover"
+        @click="togglePager"
+      >
+        <AppIcon name="grid" :size="15" color="accent" :weight="1.8" />
+        <text class="pager-capsule-text">{{ currentPage }} / {{ totalPages }}</text>
+        <AppIcon
+          name="chevron-down"
+          :size="12"
+          color="muted"
+          :weight="2"
+          class="pager-caret"
+        />
+      </view>
+    </view>
+
     <view class="reply-bar">
-      <view class="reply-entry" hover-class="reply-entry-hover" @click="openComposer">
+      <view
+        class="reply-entry"
+        :class="{ 'is-centered': !canReply }"
+        hover-class="reply-entry-hover"
+        @click="openComposer"
+      >
         <AppIcon :name="canReply ? 'edit' : 'lock'" :size="17" color="muted" :weight="1.7" />
         <text class="reply-entry-text">{{ replyHint }}</text>
       </view>
@@ -307,7 +720,8 @@ async function share(): Promise<void> {
       :min="minReply"
       :upload-enabled="uploadEnabled"
       :max-mb="uploadMaxMb"
-      placeholder="写下你的回复…支持 Markdown"
+      :initial="composerInitial"
+      :placeholder="composerPlaceholder"
       @submit="submit"
     />
   </view>
@@ -343,27 +757,20 @@ async function share(): Promise<void> {
   padding: 16px 15px 18px;
 }
 
-.head-tags {
-  display: flex;
-  flex-direction: row;
-  gap: 6px;
-  margin-bottom: $sp-2;
+.head-line {
+  display: block;
 }
 
 .tag {
   display: inline-flex;
   align-items: center;
   height: 20px;
+  margin-left: 6px;
   padding: 0 7px;
   border-radius: 5px;
   font-size: $fs-xs;
   line-height: 1;
-}
-
-.tag-forum {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
+  vertical-align: 2px;
 }
 
 .tag-pin {
@@ -373,7 +780,7 @@ async function share(): Promise<void> {
 }
 
 .head-title {
-  display: block;
+  display: inline;
   font-size: $fs-xl;
   font-weight: 700;
   line-height: 1.35;
@@ -409,6 +816,57 @@ async function share(): Promise<void> {
 
 .head-content {
   margin-top: 16px;
+}
+
+.head-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.head-action {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: $r-full;
+  color: var(--muted);
+
+  &.is-active {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  &.is-busy {
+    opacity: 0.5;
+  }
+}
+
+.head-action-hover {
+  background: var(--surface-2);
+}
+
+.head-action-text {
+  font-size: 12.5px;
+  line-height: 1;
+}
+
+.head-action-count {
+  margin-left: -1px;
+  font-family: $font-mono;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.head-action.is-active .head-action-count {
+  color: var(--accent);
 }
 
 /* --------------------------------------------------------------- 回复 */
@@ -453,67 +911,272 @@ async function share(): Promise<void> {
   color: var(--ink-2);
 }
 
-.replies {
+.page-anchor {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  height: 28px;
+  padding: 7px 15px 3px;
   background: var(--surface);
 }
 
-.reply {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 14px 15px;
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    left: 59px;
-    right: 15px;
-    bottom: 0;
-    height: 1px;
-    background: var(--line);
-    transform: scaleY(0.5);
-  }
-
-  &:last-child::after {
-    display: none;
-  }
+.page-anchor-first {
+  height: 1px;
+  padding: 0;
 }
 
-.reply-main {
+.page-anchor-line {
   flex: 1;
-  min-width: 0;
+  height: 1px;
+  background: var(--line);
+  transform: scaleY(0.6);
 }
 
-.reply-head {
+.page-anchor-label {
+  flex: none;
+  font-family: $font-mono;
+  font-size: 10.5px;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+
+/* --------------------------------------------------------------- 页码器 */
+
+.pager-dock {
+  position: fixed;
+  right: 12px;
+  bottom: calc(64px + constant(safe-area-inset-bottom));
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  z-index: 70;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.pager-backdrop {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  background: transparent;
+}
+
+.pager-capsule {
+  position: relative;
+  z-index: 3;
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: 6px;
+  height: 36px;
+  padding: 0 11px 0 10px;
+  border-radius: $r-full;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 4px 18px rgba(20, 20, 40, 0.12);
 }
 
-.reply-name {
-  font-size: $fs-sm;
+.pager-capsule-hover {
+  opacity: 0.8;
+}
+
+.pager-capsule-text {
+  font-family: $font-mono;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.pager-caret {
+  transition: transform 0.18s ease;
+}
+
+.pager-capsule.is-open .pager-caret {
+  transform: rotate(180deg);
+}
+
+.pager-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 2;
+  width: min(316px, calc(100vw - 24px));
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-float);
+  transform-origin: 100% 100%;
+  animation: pager-pop 0.18s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.pager-panel-head {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 2px 11px;
+}
+
+.pager-panel-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pager-panel-meta {
+  font-family: $font-mono;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.pager-step {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.pager-nav {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $r-full;
+}
+
+.pager-nav-hover {
+  background: var(--surface-3);
+}
+
+.pager-nav.is-disabled {
+  opacity: 0.28;
+}
+
+.pager-position {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pager-position-main {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.pager-position-sub {
+  margin-top: 2px;
+  font-family: $font-mono;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+
+.pager-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.pager-cell {
+  width: calc((100% - 24px) / 5);
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.pager-cell-hover {
+  background: var(--surface-3);
+}
+
+.pager-cell-text {
+  font-family: $font-mono;
+  font-size: 13px;
+  font-weight: 550;
   color: var(--ink-2);
-  max-width: 130px;
-  @include ellipsis;
 }
 
-.reply-floor {
-  font-size: $fs-xs;
-  color: var(--muted);
+.pager-cell.is-current {
+  background: var(--accent);
 }
 
-.reply-time {
-  font-size: $fs-xs;
-  color: var(--muted);
+.pager-cell.is-current .pager-cell-text {
+  color: var(--accent-ink);
+  font-weight: 700;
 }
 
-.reply-body {
-  margin-top: 7px;
-  font-size: $fs-base;
+.pager-jump {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.pager-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-family: $font-mono;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.pager-go {
+  width: 66px;
+  height: 38px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--accent);
+}
+
+.pager-go-hover {
+  background: var(--accent-press);
+}
+
+.pager-go.is-busy {
+  opacity: 0.55;
+}
+
+.pager-go-text {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--accent-ink);
+}
+
+@keyframes pager-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* ----------------------------------------------------------- 回复入口 */
@@ -551,6 +1214,10 @@ async function share(): Promise<void> {
   border-radius: $r-full;
   background: var(--surface-2);
   border: 1px solid var(--line);
+}
+
+.reply-entry.is-centered {
+  justify-content: center;
 }
 
 .reply-entry-hover {

@@ -7,6 +7,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadMore from '@/components/LoadMore.vue'
 import NavBar from '@/components/NavBar.vue'
 import TopicCard from '@/components/TopicCard.vue'
+import TopicList from '@/components/TopicList.vue'
 import { fetchTopics } from '@/api/topics'
 import { fetchUser } from '@/api/users'
 import { usePageChrome } from '@/composables/usePageChrome'
@@ -84,7 +85,6 @@ async function loadTopics(first: boolean): Promise<void> {
       user_id: userId.value,
       sort: 'post',
       cursor: first ? undefined : cursor.value || undefined,
-      excerpt: true,
     })
     topics.value = first ? page.topics : topics.value.concat(page.topics)
     cursor.value = page.next_cursor || ''
@@ -157,8 +157,8 @@ function retry(): void {
           description="你在能看到的版块里没有找到 TA 的帖子"
         />
 
-        <view v-else class="list">
-          <TopicCard v-for="topic in topics" :key="topic.id" :topic="topic" show-forum hide-author />
+        <TopicList v-else>
+          <TopicCard v-for="topic in topics" :key="topic.id" :topic="topic" />
           <LoadMore
             :loading="loading && topics.length > 0"
             :has-more="hasMore"
@@ -166,7 +166,7 @@ function retry(): void {
             filled
             @retry="retry"
           />
-        </view>
+        </TopicList>
       </template>
     </view>
   </view>
@@ -263,10 +263,4 @@ function retry(): void {
   color: var(--ink);
 }
 
-.list {
-  padding: 0 $sp-3;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 </style>

@@ -67,7 +67,10 @@ page {
   color: var(--ink);
   font-family: $font-body;
   font-size: $fs-base;
-  line-height: 1.6;
+  font-weight: 400;
+  line-height: 1.55;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -80,6 +83,12 @@ input,
 textarea,
 button {
   box-sizing: border-box;
+}
+
+input,
+textarea,
+button {
+  font-family: inherit;
 }
 
 image {
@@ -115,6 +124,21 @@ image {
     height: auto !important;
     border-radius: $r-md;
     margin: $sp-3 0;
+  }
+  img.editor-emoji {
+    display: inline-block;
+    width: 28px !important;
+    height: 28px !important;
+    margin: 0 2px !important;
+    border-radius: 0;
+    vertical-align: -6px;
+    object-fit: contain;
+  }
+  img.editor-emoji.is-break {
+    display: block;
+    width: 96px !important;
+    height: 96px !important;
+    margin: $sp-2 0 !important;
   }
   h1,
   h2,

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { onLoad, onPageScroll, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app'
-import AppIcon from '@/components/AppIcon.vue'
-import Avatar from '@/components/Avatar.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadMore from '@/components/LoadMore.vue'
 import NavBar from '@/components/NavBar.vue'
+import ReplyList from '@/components/ReplyList.vue'
+import ReplyRow from '@/components/ReplyRow.vue'
 import { usePageChrome } from '@/composables/usePageChrome'
 import { relativeTime } from '@/core/format'
 import { openLogin, openTopic } from '@/core/navigate'
@@ -134,38 +134,22 @@ function refresh(): void {
           @action="refresh"
         />
 
-        <view v-else class="list">
-          <view
-            v-for="item in items"
+        <ReplyList v-else>
+          <ReplyRow
+            v-for="(item, index) in items"
             :key="item.id"
-            class="row"
-            :class="{ 'is-unread': !item.is_read }"
-            hover-class="row-hover"
-            @click="open(item)"
-          >
-            <view class="row-avatar">
-              <Avatar
-                v-if="item.sender"
-                :src="item.sender.avatar_url"
-                :name="item.sender.username"
-                :seed="item.sender.id"
-                :size="38"
-              />
-              <view v-else class="row-icon">
-                <AppIcon :name="iconOf(item)" :size="18" color="muted" :weight="1.7" />
-              </view>
-              <text v-if="!item.is_read" class="row-dot" />
-            </view>
-
-            <view class="row-main">
-              <view class="row-head">
-                <text class="row-name">{{ item.sender ? item.sender.username : '系统通知' }}</text>
-                <view class="grow" />
-                <text class="row-time">{{ relativeTime(item.created_at) }}</text>
-              </view>
-              <text class="row-content">{{ item.content }}</text>
-            </view>
-          </view>
+            :author="item.sender"
+            :name="item.sender ? item.sender.username : '系统通知'"
+            :time="relativeTime(item.created_at)"
+            :body-text="item.content"
+            :icon="iconOf(item)"
+            :unread="!item.is_read"
+            :author-interactive="false"
+            :last="index === items.length - 1"
+            notice
+            interactive
+            @select="open(item)"
+          />
 
           <LoadMore
             :loading="notifications.loading && items.length > 0"
@@ -174,7 +158,7 @@ function refresh(): void {
             filled
             @retry="refresh"
           />
-        </view>
+        </ReplyList>
       </template>
     </view>
 
@@ -206,97 +190,4 @@ function refresh(): void {
   font-weight: 600;
 }
 
-.list {
-  background: var(--surface);
-}
-
-.row {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 11px;
-  padding: 14px 15px;
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    left: 64px;
-    right: 15px;
-    bottom: 0;
-    height: 1px;
-    background: var(--line);
-    transform: scaleY(0.5);
-  }
-}
-
-.row-hover {
-  background: var(--surface-2);
-}
-
-// 未读整行用极浅的强调底色，比只点一个小红点更容易扫到
-.row.is-unread {
-  background: var(--accent-soft);
-}
-
-.row-avatar {
-  position: relative;
-  flex: none;
-}
-
-.row-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--surface-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.row-dot {
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--danger);
-  border: 1.5px solid var(--surface);
-}
-
-.row-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.row-head {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: $sp-2;
-}
-
-.row-name {
-  font-size: $fs-sm;
-  font-weight: 600;
-  color: var(--ink);
-  max-width: 140px;
-  @include ellipsis;
-}
-
-.row-time {
-  font-size: $fs-xs;
-  color: var(--muted);
-  flex: none;
-}
-
-.row-content {
-  display: block;
-  margin-top: 3px;
-  font-size: $fs-sm;
-  line-height: 1.55;
-  color: var(--ink-2);
-  @include clamp-lines(3);
-}
 </style>

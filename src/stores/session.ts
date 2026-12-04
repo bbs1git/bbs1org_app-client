@@ -1,7 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as tokens from '@/core/tokens'
-import { fetchMe, login as apiLogin, logout as apiLogout } from '@/api/auth'
+import {
+  fetchMe,
+  login as apiLogin,
+  logout as apiLogout,
+  type LoginChallenge,
+} from '@/api/auth'
 import type { Account } from '@/core/types'
 
 /**
@@ -44,8 +49,12 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  async function login(username: string, password: string): Promise<Account> {
-    const account = await apiLogin(username, password)
+  async function login(
+    username: string,
+    password: string,
+    challenge?: LoginChallenge,
+  ): Promise<Account> {
+    const account = await apiLogin(username, password, challenge)
     user.value = account
     return account
   }

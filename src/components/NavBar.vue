@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { useUiStore } from '@/stores/ui'
 import { back, routes } from '@/core/navigate'
+import { haptic } from '@/core/ui'
 
 /**
  * 自定义导航栏。用了 navigationStyle: custom，所以状态栏高度、微信胶囊的占位
@@ -40,6 +41,12 @@ function onBack(): void {
   }
   uni.reLaunch({ url: props.fallback })
 }
+
+/** 顶栏空白和标题区域都能把当前页拉回顶部，按钮区仍然优先响应自己的点击。 */
+function scrollToTop(): void {
+  haptic()
+  uni.pageScrollTo({ scrollTop: 0, duration: 220 })
+}
 </script>
 
 <template>
@@ -47,7 +54,7 @@ function onBack(): void {
     <view class="navbar-status" :style="{ height: ui.statusBarHeight + 'px' }" />
     <view
       class="navbar-inner"
-      :style="{ height: ui.navContent + 'px', paddingRight: rightPad, paddingLeft: '12px' }"
+      :style="{ height: ui.navContent + 'px', paddingRight: rightPad, paddingLeft: '16px' }"
     >
       <view class="navbar-left">
         <view v-if="canBack" class="navbar-btn" hover-class="navbar-btn-hover" @click="onBack">
@@ -56,7 +63,7 @@ function onBack(): void {
         <slot name="left" />
       </view>
 
-      <view class="navbar-title" :class="{ 'is-start': align === 'start' }">
+      <view class="navbar-title" :class="{ 'is-start': align === 'start' }" @click="scrollToTop">
         <slot>
           <text class="navbar-title-text">{{ title }}</text>
         </slot>
@@ -130,7 +137,7 @@ function onBack(): void {
   align-items: center;
   justify-content: center;
   padding: 0 84px;
-  pointer-events: none;
+  pointer-events: auto;
 
   &.is-start {
     position: static;

@@ -1,19 +1,34 @@
 import { get, post } from '@/core/http'
+import { ApiError, ErrCode } from '@/core/errors'
 import { clearSession, saveSession, toTokenPair } from '@/core/tokens'
 import { deviceInfo } from '@/core/device'
 import type { Account, BindTicket, LoginPayload } from '@/core/types'
 
 /** 登录成功就把会话落到本地，调用方不用自己处理令牌。 */
-function adopt(data: LoginPayload): Account {
+function adopt(data: LoginPayload | null | undefined): Account {
+  if (!data || !data.access_token || !data.user) {
+    throw new ApiError(ErrCode.UNAUTHORIZED, '登录失败，请稍后重试')
+  }
   saveSession(toTokenPair(data), data.user)
   return data.user
 }
 
-export async function login(username: string, password: string): Promise<Account> {
+export interface LoginChallenge {
+  field: string
+  token: string
+}
+
+export async function login(
+  username: string,
+  password: string,
+  challenge?: LoginChallenge,
+): Promise<Account> {
+  const body: Record<string, unknown> = { username, password, ...deviceInfo() }
+  if (challenge && challenge.token) body[challenge.field] = challenge.token
   const data = await post<LoginPayload>(
     '/auth/login',
-    { username, password, ...deviceInfo() },
-    { auth: false },
+    body,
+    { auth: false, form: true },
   )
   return adopt(data)
 }

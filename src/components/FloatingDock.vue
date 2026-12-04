@@ -49,7 +49,7 @@ function account(): void {
     <view class="dock">
       <view class="dock-item dock-home" hover-class="dock-hover" @click="goHome">
         <view class="home-pill">
-          <AppIcon name="home" :size="20" color="accent" :weight="2" filled />
+          <AppIcon name="home" :size="20" color="accent" :weight="1.9" />
         </view>
         <text v-if="badge" class="dock-badge">{{ badge }}</text>
       </view>
@@ -66,10 +66,10 @@ function account(): void {
           :src="session.user.avatar_url"
           :name="session.user.username"
           :seed="session.user.id"
-          :size="29"
+          :size="21"
         />
         <view v-else class="dock-guest">
-          <AppIcon name="user" :size="18" color="ink2" :weight="1.9" />
+          <AppIcon name="user" :size="21" color="ink2" :weight="1.9" />
         </view>
       </view>
     </view>
@@ -81,8 +81,8 @@ function account(): void {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(12px + constant(safe-area-inset-bottom));
-  bottom: calc(12px + env(safe-area-inset-bottom));
+  bottom: calc(10px + constant(safe-area-inset-bottom));
+  bottom: calc(10px + env(safe-area-inset-bottom));
   z-index: 62;
   display: flex;
   justify-content: center;
@@ -90,29 +90,27 @@ function account(): void {
 }
 
 .dock {
-  height: 54px;
-  padding: 0 9px;
+  height: 46px;
+  padding: 0 5px;
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 6px;
-  border-radius: 28px;
-  background: var(--surface-2);
+  gap: 2px;
+  border-radius: 24px;
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-float);
   pointer-events: auto;
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
 }
 
 .dock-item {
   position: relative;
-  min-width: 44px;
-  height: 44px;
+  min-width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 22px;
+  border-radius: 20px;
 }
 
 .dock-hover {
@@ -124,13 +122,12 @@ function account(): void {
 }
 
 .home-pill {
-  width: 48px;
-  height: 32px;
+  width: 36px;
+  height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 17px;
-  background: var(--accent-soft);
+  border-radius: 15px;
 }
 
 .dock-badge {
@@ -148,8 +145,8 @@ function account(): void {
 }
 
 .dock-icon {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -160,13 +157,12 @@ function account(): void {
 }
 
 .dock-guest {
-  width: 29px;
-  height: 29px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--surface-3);
 }
 
 @keyframes dock-spin {
