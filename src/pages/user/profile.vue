@@ -3,12 +3,11 @@ import { computed, ref } from 'vue'
 import { onPageScroll, onShow } from '@dcloudio/uni-app'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
-import BottomBar from '@/components/BottomBar.vue'
 import NavBar from '@/components/NavBar.vue'
 import { usePageChrome } from '@/composables/usePageChrome'
 import { APP_VERSION, baseUrl } from '@/core/config'
 import { compactNumber, fullTime } from '@/core/format'
-import { openLogin, openSiteSettings, openUser, routes, switchMain } from '@/core/navigate'
+import { openLogin, openNotifications, openSiteSettings, openUser } from '@/core/navigate'
 import { confirm, toast, toastError } from '@/core/ui'
 import { useNotificationStore } from '@/stores/notifications'
 import { useSessionStore } from '@/stores/session'
@@ -55,7 +54,7 @@ onShow(() => {
 onPageScroll(onScroll)
 
 function goNotifications(): void {
-  switchMain(routes.notifications)
+  openNotifications()
 }
 
 function showAbout(): void {
@@ -91,7 +90,7 @@ async function logout(): Promise<void> {
 
 <template>
   <view class="page-shell" :class="ui.themeClass">
-    <NavBar :scrolled="scrolled" title="我的">
+    <NavBar :scrolled="scrolled" title="我的" align="start">
       <template #right>
         <view class="icon-btn" hover-class="icon-btn-hover" @click="openSiteSettings()">
           <AppIcon name="settings" :size="20" color="ink" :weight="1.8" />
@@ -188,14 +187,13 @@ async function logout(): Promise<void> {
       </view>
     </view>
 
-    <BottomBar :active="routes.profile" />
   </view>
 </template>
 
 <style lang="scss" scoped>
 .body {
   flex: 1;
-  padding: 0 15px 68px;
+  padding: 0 15px 28px;
 }
 
 .icon-btn {

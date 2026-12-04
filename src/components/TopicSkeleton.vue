@@ -8,13 +8,15 @@ withDefaults(defineProps<{ count?: number }>(), { count: 5 })
 
 <template>
   <view class="skeleton-list">
-    <view v-for="n in count" :key="n" class="skeleton-card">
-      <view class="skeleton skeleton-title" />
-      <view class="skeleton skeleton-line" style="width: 92%" />
-      <view class="skeleton skeleton-line" style="width: 64%" />
-      <view class="skeleton-foot">
-        <view class="skeleton skeleton-avatar" />
-        <view class="skeleton skeleton-meta" />
+    <view v-for="n in count" :key="n" class="skeleton-row">
+      <view class="skeleton skeleton-avatar" />
+      <view class="skeleton-main">
+        <view class="skeleton skeleton-title" />
+        <view class="skeleton skeleton-line" style="width: 72%" />
+        <view class="skeleton-foot">
+          <view class="skeleton skeleton-meta" />
+          <view class="skeleton skeleton-time" />
+        </view>
       </view>
     </view>
   </view>
@@ -22,44 +24,67 @@ withDefaults(defineProps<{ count?: number }>(), { count: 5 })
 
 <style lang="scss" scoped>
 .skeleton-list {
-  padding: 0 $sp-3;
+  background: var(--surface);
 }
 
-.skeleton-card {
-  background: var(--surface);
-  border-radius: $r-lg;
-  padding: 16px 15px 14px;
-  margin-bottom: 10px;
-  box-shadow: var(--shadow-card);
+.skeleton-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 17px 16px 15px;
+  position: relative;
+
+  & + .skeleton-row::before {
+    content: '';
+    position: absolute;
+    left: 72px;
+    right: 16px;
+    top: 0;
+    height: 1px;
+    background: var(--line);
+    transform: scaleY(0.5);
+  }
+}
+
+.skeleton-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.skeleton-main {
+  flex: 1;
+  min-width: 0;
 }
 
 .skeleton-title {
-  height: 17px;
-  width: 78%;
-  margin-bottom: 11px;
+  height: 16px;
+  width: 86%;
+  margin-bottom: 8px;
 }
 
 .skeleton-line {
-  height: 12px;
-  margin-bottom: 7px;
+  height: 15px;
+  margin-bottom: 4px;
 }
 
 .skeleton-foot {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: $sp-2;
-  margin-top: 14px;
-}
-
-.skeleton-avatar {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
+  justify-content: space-between;
+  margin-top: 12px;
 }
 
 .skeleton-meta {
   height: 11px;
-  width: 84px;
+  width: 92px;
+}
+
+.skeleton-time {
+  height: 11px;
+  width: 44px;
 }
 </style>

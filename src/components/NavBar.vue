@@ -18,8 +18,10 @@ const props = withDefaults(
     scrolled?: boolean
     /** 返回时没有上一页要去的地方 */
     fallback?: string
+    /** 标题默认居中；左对齐用于 Android 设置页这类系统页 */
+    align?: 'center' | 'start'
   }>(),
-  { title: '', showBack: undefined, scrolled: false, fallback: routes.home },
+  { title: '', showBack: undefined, scrolled: false, fallback: routes.home, align: 'center' },
 )
 
 const ui = useUiStore()
@@ -54,7 +56,7 @@ function onBack(): void {
         <slot name="left" />
       </view>
 
-      <view class="navbar-title">
+      <view class="navbar-title" :class="{ 'is-start': align === 'start' }">
         <slot>
           <text class="navbar-title-text">{{ title }}</text>
         </slot>
@@ -129,6 +131,15 @@ function onBack(): void {
   justify-content: center;
   padding: 0 84px;
   pointer-events: none;
+
+  &.is-start {
+    position: static;
+    flex: 1;
+    min-width: 0;
+    padding: 0 12px;
+    justify-content: flex-start;
+    pointer-events: auto;
+  }
 }
 
 .navbar-title-text {
@@ -139,6 +150,12 @@ function onBack(): void {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.navbar-title.is-start .navbar-title-text {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .navbar-btn {

@@ -58,6 +58,10 @@
     {
       "path": "pages/settings/site",
       "style": { "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/history/index",
+      "style": { "navigationStyle": "custom" }
     }
   ],
   "globalStyle": {
@@ -65,9 +69,9 @@
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "",
     "navigationBarBackgroundColor": "#ffffff",
-    "backgroundColor": "#f1f3f5",
-    "backgroundColorTop": "#f1f3f5",
-    "backgroundColorBottom": "#f1f3f5",
+    "backgroundColor": "#f4f5f9",
+    "backgroundColorTop": "#f4f5f9",
+    "backgroundColorBottom": "#f4f5f9",
     "backgroundTextStyle": "dark"
   }
 }

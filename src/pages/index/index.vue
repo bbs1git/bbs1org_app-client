@@ -9,36 +9,27 @@ import {
   onShow,
   onUnload,
 } from '@dcloudio/uni-app'
+import AccountSheet from '@/components/AccountSheet.vue'
 import AppIcon from '@/components/AppIcon.vue'
-import BottomBar from '@/components/BottomBar.vue'
+import Avatar from '@/components/Avatar.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import ForumPicker from '@/components/ForumPicker.vue'
+import FloatingDock from '@/components/FloatingDock.vue'
 import LoadMore from '@/components/LoadMore.vue'
-import NavBar from '@/components/NavBar.vue'
 import TopicCard from '@/components/TopicCard.vue'
 import TopicSkeleton from '@/components/TopicSkeleton.vue'
-import { CONTENT_GAP, usePageChrome } from '@/composables/usePageChrome'
+import { usePageChrome } from '@/composables/usePageChrome'
 import { openCreate, openLogin, openSearch, routes } from '@/core/navigate'
 import { readStore, writeStore } from '@/core/storage'
-import { toastError } from '@/core/ui'
+import { actionSheet, toastError } from '@/core/ui'
 import { useFeedStore } from '@/stores/feed'
 import { useNotificationStore } from '@/stores/notifications'
 import { useSiteStore } from '@/stores/site'
 import { useSessionStore } from '@/stores/session'
 import type { TopicSort } from '@/core/types'
 
-/**
- * 首页。
- *
- * 用原生页面滚动而不是 scroll-view：翻页靠 onReachBottom、回顶部靠 uni.pageScrollTo，
- * 这两件事在三个端的表现最一致，滚动位置的恢复也简单（切回首页时不会白屏重来）。
- * 代价是下拉刷新的原生指示器会被自定义导航栏盖住，所以刷新时额外浮一个自己的指示器。
- */
+const HEADER_CONTENT_HEIGHT = 62
 
-/** 版块/排序那一行的高度：30px 的胶囊 + 12px 下边距。下拉面板要贴着它的下沿展开。 */
-const FILTER_ROW_HEIGHT = 42
-
-const { ui, scrolled, onScroll, headerHeight, contentTop, scrollTo } = usePageChrome()
+const { ui, scrolled, onScroll, scrollTo } = usePageChrome()
 const feed = useFeedStore()
 const site = useSiteStore()
 const session = useSessionStore()
@@ -48,59 +39,48 @@ const forumId = ref(0)
 const sort = ref<TopicSort>('comment')
 const lastScrollTop = ref(0)
 const announcementClosed = ref(false)
-/** 版块下拉。滚动时要收起来，所以留个引用。 */
-const picker = ref<InstanceType<typeof ForumPicker> | null>(null)
+const accountOpen = ref(false)
 
 const SORTS: { key: TopicSort; label: string }[] = [
   { key: 'comment', label: '最新回复' },
   { key: 'post', label: '最新发表' },
 ]
 
-// 先把当前分桶建出来再定义下面的 computed：分桶的建立是一次写入，
-// 不能发生在 computed 求值过程中，否则 computed 会在自己求值时被自己失效。
 feed.touch(forumId.value, sort.value)
 
 const state = computed(() => feed.stateOf(forumId.value, sort.value))
-
 const forums = computed(() => site.forums.filter((forum) => forum.can_view))
+
+const currentForum = computed(() => forums.value.find((forum) => forum.id === forumId.value))
+const headerTitle = computed(() => currentForum.value?.name || site.siteName)
+const headerSubtitle = computed(() => {
+  const scope = currentForum.value ? site.siteName : '全部版块'
+  const sortText = sort.value === 'post' ? '最新发表' : '最新回复'
+  return scope + ' · ' + sortText
+})
+
+const headerHeight = computed(() => ui.statusBarHeight + HEADER_CONTENT_HEIGHT)
 
 const announcement = computed(() => {
   if (announcementClosed.value) return ''
   return site.announcement
 })
 
-/** 刷新中且已经有内容时才浮指示器 —— 首屏是骨架，不需要两个加载态。 */
 const showRefreshTip = computed(() => state.value.refreshing && state.value.topics.length > 0)
-
 const showSkeleton = computed(() => !state.value.loaded && state.value.loading && !state.value.error)
-
-/**
- * 下拉面板在视口里的上沿。
- *
- * 版块行跟着内容滚，所以它的视口位置要减掉滚动距离。降级得很好用：
- * 滚动超过 4px 就会把面板收起来（见 onPageScroll），所以它真开着的时候
- * scrollTop 基本就是 0，这个减法只在几像素的范围内活动。
- */
-const panelTop = computed(() => ui.navHeight + CONTENT_GAP + FILTER_ROW_HEIGHT - lastScrollTop.value)
-
 const isEmpty = computed(() => state.value.loaded && state.value.topics.length === 0 && !state.value.error)
 
 onLoad(async (options: Record<string, string> | undefined) => {
   const requested = Number((options && options.forum_id) || 0)
   if (requested > 0) forumId.value = requested
   await Promise.all([site.ensureConfig(), site.ensureForums()])
-  // 深链带来的版块可能不可见（比如已经改了权限）。不可见就退回「全部」，
-  // 否则下拉里显示的是「全部版块」，列表却在按那个版块筛，对不上。
   if (forumId.value > 0 && !forums.value.some((forum) => forum.id === forumId.value)) forumId.value = 0
-  // 公告的关闭状态按内容记：换了新公告就再露一次，同一条不再打扰
   announcementClosed.value = !!site.announcement && readStore<string>('announcementClosed', '') === site.announcement
   await feed.ensure(forumId.value, sort.value)
 })
 
 onShow(() => {
-  // 未读角标可能已经在别处标过了，回来对一次
   notifications.refreshBadge()
-  // 有缓存的列表就恢复滚动位置，没有就停在顶部
   const cached = state.value.loaded ? state.value.scrollTop : 0
   if (cached > 0) setTimeout(() => scrollTo(cached), 30)
 })
@@ -111,8 +91,6 @@ onUnload(() => saveScroll())
 onPageScroll((event) => {
   lastScrollTop.value = event.scrollTop
   onScroll(event)
-  // 下拉开着的时候划页面，收起来，别让它挂在半空
-  if (event.scrollTop > 4) picker.value?.close()
 })
 
 onReachBottom(() => {
@@ -120,7 +98,6 @@ onReachBottom(() => {
 })
 
 onPullDownRefresh(async () => {
-  picker.value?.close()
   try {
     await Promise.all([feed.refresh(forumId.value, sort.value), site.ensureForums(true)])
   } finally {
@@ -128,14 +105,11 @@ onPullDownRefresh(async () => {
   }
 })
 
-/** 记滚动位置。切版块/切排序时当前分桶已经换了，所以要把旧的那对显式传进来。 */
 function saveScroll(id = forumId.value, order: TopicSort = sort.value): void {
-  // 只有真的加载过才记位置；没加载过的分桶不该因为一次 onHide 就被凭空建出来
   if (!feed.stateOf(id, order).loaded) return
   feed.touch(id, order).scrollTop = lastScrollTop.value
 }
 
-/** 切分桶的公共动作：先把旧的滚动位置存下，再复位、加载新的。 */
 function switchFeed(id: number, order: TopicSort): void {
   saveScroll()
   forumId.value = id
@@ -145,14 +119,20 @@ function switchFeed(id: number, order: TopicSort): void {
   feed.ensure(id, order)
 }
 
-function selectForum(id: number): void {
-  if (id === forumId.value) return
-  switchFeed(id, sort.value)
+async function pickForum(): Promise<void> {
+  const rows = [{ id: 0, name: '全部版块' }].concat(
+    forums.value.map((forum) => ({ id: forum.id, name: forum.name })),
+  )
+  const names = rows.map((row) => row.name + (row.id === forumId.value ? '  ✓' : ''))
+  const index = await actionSheet(names, '切换版块')
+  if (index < 0 || index >= rows.length || rows[index].id === forumId.value) return
+  switchFeed(rows[index].id, sort.value)
 }
 
-function selectSort(next: TopicSort): void {
-  if (next === sort.value) return
-  switchFeed(forumId.value, next)
+async function pickSort(): Promise<void> {
+  const index = await actionSheet(SORTS.map((item) => item.label), '排序方式')
+  if (index < 0 || index >= SORTS.length || SORTS[index].key === sort.value) return
+  switchFeed(forumId.value, SORTS[index].key)
 }
 
 function closeAnnouncement(): void {
@@ -179,52 +159,55 @@ async function refresh(): Promise<void> {
 
 <template>
   <view class="page-shell" :class="ui.themeClass">
-    <NavBar :scrolled="scrolled">
-      <template #left>
-        <text class="brand">{{ site.siteName }}</text>
-      </template>
-      <template #right>
-        <view class="icon-btn" hover-class="icon-btn-hover" @click="openSearch()">
-          <AppIcon name="search" :size="21" color="ink" :weight="1.85" />
-        </view>
-        <view class="icon-btn" hover-class="icon-btn-hover" @click="compose">
-          <AppIcon name="edit" :size="20" color="ink" :weight="1.85" />
-        </view>
-      </template>
-    </NavBar>
+    <view class="home-header" :class="{ 'is-scrolled': scrolled }">
+      <view :style="{ height: ui.statusBarHeight + 'px' }" />
 
-    <!-- 原生下拉刷新的指示器会被自定义导航栏盖住，所以自己浮一个 -->
-    <view class="refresh-tip" :class="{ 'is-visible': showRefreshTip }" :style="{ top: headerHeight(8) }">
+      <view class="header-row" :style="{ height: HEADER_CONTENT_HEIGHT + 'px' }">
+        <view class="header-main" hover-class="header-main-hover" @click="pickForum">
+          <view class="header-title-row">
+            <text class="header-title">{{ headerTitle }}</text>
+            <AppIcon
+              v-if="forums.length"
+              name="chevron-down"
+              :size="15"
+              color="muted"
+              :weight="2"
+            />
+          </view>
+
+          <view class="header-meta" @click.stop="pickSort">
+            <view class="meta-dot" />
+            <text class="meta-text">{{ headerSubtitle }}</text>
+          </view>
+        </view>
+
+        <view class="header-actions">
+          <view class="icon-btn" hover-class="icon-btn-hover" @click="openSearch()">
+            <AppIcon name="search" :size="22" color="ink" :weight="1.8" />
+          </view>
+
+          <view class="avatar-btn" hover-class="avatar-btn-hover" @click="accountOpen = true">
+            <Avatar
+              v-if="session.user"
+              :src="session.user.avatar_url"
+              :name="session.user.username"
+              :seed="session.user.id"
+              :size="36"
+            />
+            <view v-else class="guest-avatar">
+              <AppIcon name="user" :size="19" color="ink2" :weight="1.9" />
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="refresh-tip" :class="{ 'is-visible': showRefreshTip }" :style="{ top: headerHeight + 8 + 'px' }">
       <view class="refresh-spinner" />
       <text class="refresh-text">正在刷新</text>
     </view>
 
-    <view class="body" :style="{ paddingTop: contentTop() }">
-      <!-- 版块与排序不是导航栏的一部分，跟着内容一起滚。代价是滚下去之后
-           要改版块得先滚回顶部 —— 换来的是内容多出一整行的高度。 -->
-      <view class="filter-row">
-        <ForumPicker
-          ref="picker"
-          class="picker-slot"
-          :forums="forums"
-          :model-value="forumId"
-          :top="panelTop"
-          @update:model-value="selectForum"
-        />
-
-        <view class="sort">
-          <view
-            v-for="item in SORTS"
-            :key="item.key"
-            class="sort-item"
-            :class="{ 'is-active': sort === item.key }"
-            @click="selectSort(item.key)"
-          >
-            <text class="sort-text">{{ item.label }}</text>
-          </view>
-        </view>
-      </view>
-
+    <view class="body" :style="{ paddingTop: headerHeight + 'px' }">
       <view v-if="announcement" class="notice">
         <AppIcon name="info" :size="16" color="accent" :weight="1.7" />
         <text class="notice-text">{{ announcement }}</text>
@@ -233,7 +216,7 @@ async function refresh(): Promise<void> {
         </view>
       </view>
 
-      <TopicSkeleton v-if="showSkeleton" :count="5" />
+      <TopicSkeleton v-if="showSkeleton" :count="6" />
 
       <EmptyState
         v-else-if="isEmpty"
@@ -258,7 +241,6 @@ async function refresh(): Promise<void> {
           v-for="topic in state.topics"
           :key="topic.id"
           :topic="topic"
-          :show-forum="forumId === 0"
         />
         <LoadMore
           :loading="state.loading && state.topics.length > 0"
@@ -270,82 +252,134 @@ async function refresh(): Promise<void> {
       </view>
     </view>
 
-    <BottomBar :active="routes.home" />
+    <FloatingDock :refreshing="state.refreshing" @refresh="refresh" @account="accountOpen = true" />
+    <AccountSheet :open="accountOpen" @close="accountOpen = false" />
   </view>
 </template>
 
 <style lang="scss" scoped>
-.brand {
-  font-size: $fs-lg;
-  font-weight: 700;
-  color: var(--ink);
-  letter-spacing: -0.01em;
-  max-width: 180px;
-  @include ellipsis;
+.home-header {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 60;
+  background: var(--surface);
+  transition: box-shadow 0.18s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--line);
+    transform: scaleY(0.5);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+
+  &.is-scrolled {
+    box-shadow: 0 8px 26px rgba(25, 23, 52, 0.06);
+
+    &::after {
+      opacity: 1;
+    }
+  }
 }
 
-.icon-btn {
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: $r-full;
-}
-
-.icon-btn-hover {
-  background: var(--surface-2);
-}
-
-/* ------------------------------------------------------------ 版块与排序 */
-
-.filter-row {
+.header-row {
   display: flex;
   flex-direction: row;
   align-items: center;
-  padding: 0 $sp-3 12px;
+  gap: 10px;
+  padding: 0 14px 0 18px;
 }
 
-.picker-slot {
+.header-main {
   flex: 1;
   min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
-.sort {
+.header-main-hover {
+  opacity: 0.62;
+}
+
+.header-title-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+}
+
+.header-title {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.18;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  max-width: 220px;
+  @include ellipsis;
+}
+
+.header-meta {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  margin-top: 3px;
+}
+
+.meta-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.meta-text {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  @include ellipsis;
+}
+
+.header-actions {
   flex: none;
   display: flex;
   flex-direction: row;
   align-items: center;
-  padding: 2px;
-  border-radius: $r-full;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
+  gap: 9px;
 }
 
-.sort-item {
-  height: 26px;
-  padding: 0 9px;
-  border-radius: $r-full;
+.icon-btn,
+.avatar-btn {
+  width: 38px;
+  height: 38px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  border-radius: 50%;
 }
 
-/* 容器已经是白的了，选中项不能再靠白色区分，改用一层浅灰底 */
-.sort-item.is-active {
+.icon-btn-hover,
+.avatar-btn-hover {
+  background: var(--surface-2);
+}
+
+.guest-avatar {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
   background: var(--surface-3);
 }
-
-.sort-text {
-  font-size: $fs-xs;
-  color: var(--muted);
-}
-
-.sort-item.is-active .sort-text {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-/* ------------------------------------------------------------ 刷新提示 */
 
 .refresh-tip {
   position: fixed;
@@ -391,11 +425,9 @@ async function refresh(): Promise<void> {
   color: var(--ink-2);
 }
 
-/* --------------------------------------------------------------- 内容 */
-
 .body {
   flex: 1;
-  padding-bottom: 68px;
+  padding-bottom: 104px;
 }
 
 .notice {
@@ -403,10 +435,9 @@ async function refresh(): Promise<void> {
   flex-direction: row;
   align-items: flex-start;
   gap: $sp-2;
-  // 顶部间距由 contentTop() 统一给，这里只留公告与列表之间的气口
-  margin: 0 $sp-3 10px;
-  padding: 11px 12px;
-  border-radius: $r-md;
+  margin: 12px 14px;
+  padding: 12px 13px;
+  border-radius: 16px;
   background: var(--accent-soft);
 }
 
@@ -414,7 +445,7 @@ async function refresh(): Promise<void> {
   flex: 1;
   min-width: 0;
   font-size: $fs-sm;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--ink);
 }
 
@@ -435,9 +466,6 @@ async function refresh(): Promise<void> {
 }
 
 .feed {
-  padding: 0 $sp-3 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  background: var(--surface);
 }
 </style>

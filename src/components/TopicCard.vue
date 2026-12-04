@@ -77,42 +77,46 @@ function open(): void {
 
 <template>
   <view class="topic" hover-class="topic-hover" :hover-stay-time="60" @click="open">
-    <view v-if="hasHead" class="topic-head">
-      <text v-if="showForum && topic.forum.name" class="tag tag-forum">{{ topic.forum.name }}</text>
-      <text v-if="topic.is_pinned" class="tag tag-pin">置顶</text>
-    </view>
+    <Avatar
+      class="topic-avatar"
+      :src="topic.author.avatar_url"
+      :name="topic.author.username"
+      :seed="topic.author.id"
+      :size="42"
+    />
 
-    <text class="topic-title" :style="titleStyle">
-      <text v-for="(part, index) in titleParts" :key="index" :class="{ 'hl-hit': part.hit }">{{ part.text }}</text>
-    </text>
-
-    <text v-if="excerpt" class="topic-excerpt">
-      <text v-for="(part, index) in excerptParts" :key="index" :class="{ 'hl-hit': part.hit }">{{ part.text }}</text>
-    </text>
-
-    <view v-if="replyExcerpt" class="topic-match">
-      <text class="topic-match-tag">命中回复</text>
-      <text class="topic-match-text">
-        <text v-for="(part, index) in replyParts" :key="index" :class="{ 'hl-hit': part.hit }">{{ part.text }}</text>
-      </text>
-    </view>
-
-    <view class="topic-foot">
-      <template v-if="!hideAuthor">
-        <Avatar :src="topic.author.avatar_url" :name="topic.author.username" :seed="topic.author.id" :size="20" />
-        <text class="topic-author">{{ topic.author.username }}</text>
-      </template>
-      <text class="topic-time" :class="{ 'is-solo': hideAuthor }">{{ timeText }}</text>
-
-      <view class="grow" />
-
-      <view class="stat">
-        <AppIcon name="comment" :size="14" :weight="1.6" />
-        <text class="stat-num">{{ compactNumber(topic.reply_count) }}</text>
+    <view class="topic-main">
+      <view v-if="hasHead" class="topic-head">
+        <text v-if="showForum && topic.forum.name" class="tag tag-forum">{{ topic.forum.name }}</text>
+        <text v-if="topic.is_pinned" class="tag tag-pin">置顶</text>
       </view>
-      <view class="stat">
-        <AppIcon name="eye" :size="14" :weight="1.6" />
-        <text class="stat-num">{{ compactNumber(topic.view_count) }}</text>
+
+      <text class="topic-title" :style="titleStyle">
+        <text v-for="(part, index) in titleParts" :key="index" :class="{ 'hl-hit': part.hit }">{{ part.text }}</text>
+      </text>
+
+      <text v-if="excerpt" class="topic-excerpt">
+        <text v-for="(part, index) in excerptParts" :key="index" :class="{ 'hl-hit': part.hit }">{{ part.text }}</text>
+      </text>
+
+      <view v-if="replyExcerpt" class="topic-match">
+        <text class="topic-match-tag">命中回复</text>
+        <text class="topic-match-text">
+          <text v-for="(part, index) in replyParts" :key="index" :class="{ 'hl-hit': part.hit }">{{ part.text }}</text>
+        </text>
+      </view>
+
+      <view class="topic-foot">
+        <text v-if="!hideAuthor" class="topic-author">{{ topic.author.username }}</text>
+
+        <view class="stat">
+          <AppIcon name="comment" :size="14" :weight="1.7" />
+          <text class="stat-num">{{ compactNumber(topic.reply_count) }}</text>
+        </view>
+
+        <view class="grow" />
+
+        <text class="topic-time">{{ timeText }}</text>
       </view>
     </view>
   </view>
@@ -120,28 +124,53 @@ function open(): void {
 
 <style lang="scss" scoped>
 .topic {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 14px;
   background: var(--surface);
-  border-radius: $r-lg;
-  padding: 14px 15px 12px;
-  box-shadow: var(--shadow-card);
+  padding: 16px;
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 72px;
+    right: 16px;
+    bottom: 0;
+    height: 1px;
+    background: var(--line);
+    transform: scaleY(0.5);
+    transform-origin: 0 50%;
+  }
 }
 
 .topic-hover {
   background: var(--surface-2);
 }
 
+.topic-avatar {
+  margin-top: 1px;
+}
+
+.topic-main {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 2px;
+}
+
 .topic-head {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: $sp-1 + 2px;
-  margin-bottom: $sp-2;
+  gap: 6px;
+  margin-bottom: 5px;
 }
 
 .tag {
   display: inline-flex;
   align-items: center;
-  height: 19px;
+  height: 18px;
   padding: 0 6px;
   border-radius: 5px;
   font-size: $fs-xs;
@@ -163,9 +192,9 @@ function open(): void {
 
 .topic-title {
   display: block;
-  font-size: $fs-md;
-  font-weight: 600;
-  line-height: 1.42;
+  font-size: 16.5px;
+  font-weight: 500;
+  line-height: 1.45;
   color: var(--ink);
   @include clamp-lines(2);
 }
@@ -222,36 +251,33 @@ function open(): void {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 6px;
-  margin-top: 11px;
+  gap: 10px;
+  margin-top: 12px;
 }
 
 .topic-author {
-  font-size: $fs-xs;
-  color: var(--ink-2);
-  max-width: 110px;
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 130px;
   @include ellipsis;
 }
 
 .topic-time {
-  font-size: $fs-xs;
+  font-size: 12.5px;
   color: var(--muted);
-
-  &.is-solo {
-    margin-top: 0;
-  }
+  flex: none;
 }
 
 .stat {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 3px;
-  margin-left: $sp-3;
+  gap: 4px;
+  flex: none;
 }
 
 .stat-num {
-  font-size: $fs-xs;
+  font-size: 12.5px;
   color: var(--muted);
   font-family: $font-mono;
 }

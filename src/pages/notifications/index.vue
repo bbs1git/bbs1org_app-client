@@ -3,13 +3,12 @@ import { computed } from 'vue'
 import { onLoad, onPageScroll, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
-import BottomBar from '@/components/BottomBar.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadMore from '@/components/LoadMore.vue'
 import NavBar from '@/components/NavBar.vue'
 import { usePageChrome } from '@/composables/usePageChrome'
 import { relativeTime } from '@/core/format'
-import { openLogin, openTopic, routes } from '@/core/navigate'
+import { openLogin, openTopic } from '@/core/navigate'
 import { toast, toastError } from '@/core/ui'
 import { useNotificationStore } from '@/stores/notifications'
 import { useSessionStore } from '@/stores/session'
@@ -100,7 +99,7 @@ function refresh(): void {
 
 <template>
   <view class="page-shell" :class="ui.themeClass">
-    <NavBar :scrolled="scrolled" :title="headerTitle">
+    <NavBar :scrolled="scrolled" :title="headerTitle" align="start">
       <template #right>
         <view v-if="canMarkAll" class="mark" hover-class="mark-hover" @click="markAll">
           <text class="mark-text">全部已读</text>
@@ -179,14 +178,13 @@ function refresh(): void {
       </template>
     </view>
 
-    <BottomBar :active="routes.notifications" />
   </view>
 </template>
 
 <style lang="scss" scoped>
 .body {
   flex: 1;
-  padding-bottom: 68px;
+  padding-bottom: 28px;
 }
 
 .mark {

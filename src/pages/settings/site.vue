@@ -6,9 +6,9 @@ import NavBar from '@/components/NavBar.vue'
 import { fetchConfig } from '@/api/site'
 import { usePageChrome } from '@/composables/usePageChrome'
 import { APP_VERSION, baseUrl, defaultBaseUrl, setBaseUrl } from '@/core/config'
-import { routes } from '@/core/navigate'
+import { openLogin, openUser, routes } from '@/core/navigate'
 import { platformName } from '@/core/platform'
-import { confirm, toast, toastError, withLoading } from '@/core/ui'
+import { actionSheet, confirm, toast, toastError, withLoading } from '@/core/ui'
 import type { ThemeMode } from '@/core/theme'
 import { useFeedStore } from '@/stores/feed'
 import { useNotificationStore } from '@/stores/notifications'
@@ -47,6 +47,16 @@ const THEMES: { key: ThemeMode; label: string }[] = [
 
 const hostChanged = computed(() => hostDraft.value.trim().replace(/\/+$/, '') !== applied.value)
 
+const themeLabel = computed(() => {
+  const hit = THEMES.find((item) => item.key === ui.mode)
+  return hit ? hit.label : '跟随系统'
+})
+
+const accountText = computed(() => {
+  if (!session.user) return '游客模式'
+  return session.user.group?.name ? session.user.username + ' · ' + session.user.group.name : session.user.username
+})
+
 /** 兜底地址。当前不是它的时候才露出「恢复默认」——点了也是原地打转就没必要占一行。 */
 const defaultHost = computed(() => defaultBaseUrl())
 const canRestore = computed(() => applied.value !== defaultHost.value)
@@ -62,6 +72,19 @@ const uploadText = computed(() => {
 })
 
 onPageScroll(onScroll)
+
+function goAccount(): void {
+  if (session.user) openUser(session.user.id)
+  else openLogin()
+}
+
+async function pickThemeRow(): Promise<void> {
+  const index = await actionSheet(
+    THEMES.map((item) => item.label + (item.key === ui.mode ? '  ✓' : '')),
+    '外观',
+  )
+  if (index >= 0 && index < THEMES.length) pickTheme(THEMES[index].key)
+}
 
 function pickTheme(mode: ThemeMode): void {
   ui.setMode(mode)
@@ -131,39 +154,67 @@ async function clearCache(): Promise<void> {
   }
   toast('缓存已清除')
 }
+
+function showAbout(): void {
+  uni.showModal({
+    title: '关于',
+    content:
+      site.siteName +
+      '\n客户端 v' +
+      APP_VERSION +
+      '\n接口地址 ' +
+      baseUrl() +
+      '\n\n内容版权归原作者所有。',
+    showCancel: false,
+    confirmText: '知道了',
+  })
+}
+
+function compactHost(value: string): string {
+  return value.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+}
 </script>
 
 <template>
   <view class="page-shell" :class="ui.themeClass">
-    <NavBar :scrolled="scrolled" title="设置" />
+    <NavBar :scrolled="scrolled" title="设置" align="start" />
 
     <view class="body" :style="{ paddingTop: contentTop() }">
-      <view class="group-title">外观</view>
-      <view class="card">
-        <view class="theme">
-          <view
-            v-for="item in THEMES"
-            :key="item.key"
-            class="theme-item"
-            :class="{ 'is-active': ui.mode === item.key }"
-            @click="pickTheme(item.key)"
-          >
-            <AppIcon
-              :name="item.key === 'system' ? 'settings' : item.key === 'light' ? 'eye' : 'flame'"
-              :size="17"
-              :color="ui.mode === item.key ? 'accent' : 'muted'"
-              :weight="1.75"
-            />
-            <text class="theme-text">{{ item.label }}</text>
-          </view>
+      <view class="hero" hover-class="hero-hover" @click="goAccount">
+        <view class="hero-mark">
+          <text class="hero-letter">B1</text>
         </view>
+        <view class="hero-main">
+          <view class="hero-title-row">
+            <text class="hero-title">{{ site.siteName }} 客户端</text>
+            <text class="hero-chip">ANDROID</text>
+          </view>
+          <text class="hero-sub">
+            {{ session.user ? '账号已连接 · 点击查看资料' : '游客模式 · 登录后同步账号数据' }}
+          </text>
+        </view>
+        <AppIcon name="chevron-right" :size="18" color="muted" :weight="1.9" />
       </view>
 
-      <view class="group-title">站点</view>
+      <text class="section">通用</text>
       <view class="card">
+        <view class="row" hover-class="row-hover" @click="goAccount">
+          <view class="row-icon">
+            <AppIcon name="user" :size="20" color="muted" :weight="1.7" />
+          </view>
+          <view class="row-main">
+            <text class="row-label">账号</text>
+            <text class="row-sub">{{ accountText }}</text>
+          </view>
+          <AppIcon name="chevron-right" :size="16" color="muted" :weight="1.9" />
+        </view>
+
         <view class="row">
-          <AppIcon name="link" :size="19" color="ink2" :weight="1.75" />
-          <text class="row-label">站点地址</text>
+          <view class="row-icon">
+            <AppIcon name="globe" :size="20" color="muted" :weight="1.7" />
+          </view>
+          <view class="row-main">
+            <text class="row-label">站点地址</text>
           <input
             v-model="hostDraft"
             class="row-input"
@@ -173,63 +224,122 @@ async function clearCache(): Promise<void> {
             :confirm-type="'done'"
             @confirm="applyHost"
           />
+          </view>
           <view v-if="hostChanged" class="row-action" hover-class="row-action-hover" @click="applyHost">
             <text class="row-action-text">应用</text>
           </view>
-        </view>
-
-        <view v-if="canRestore" class="row" hover-class="row-hover" @click="restoreHost">
-          <AppIcon name="refresh" :size="19" color="ink2" :weight="1.75" />
-          <text class="row-label">恢复默认</text>
-          <view class="grow" />
-          <text class="row-value">{{ defaultHost }}</text>
-          <AppIcon name="chevron-right" :size="15" color="muted" :weight="1.8" />
+          <AppIcon v-else name="chevron-right" :size="16" color="muted" :weight="1.9" />
         </view>
 
         <view class="row" hover-class="row-hover" @click="checkConnection">
-          <AppIcon name="wifi" :size="19" color="ink2" :weight="1.75" />
-          <text class="row-label">测试连接</text>
+          <view class="row-icon">
+            <AppIcon name="wifi" :size="20" color="muted" :weight="1.7" />
+          </view>
+          <view class="row-main">
+            <text class="row-label">测试连接</text>
+            <text class="row-sub">接口连通性</text>
+          </view>
           <view class="grow" />
-          <text class="row-value">{{ checking ? '连接中…' : '点击检测' }}</text>
-          <AppIcon name="chevron-right" :size="15" color="muted" :weight="1.8" />
+          <text class="row-value">{{ checking ? '连接中…' : '检测' }}</text>
+          <AppIcon name="chevron-right" :size="16" color="muted" :weight="1.9" />
+        </view>
+
+        <view v-if="canRestore" class="row" hover-class="row-hover" @click="restoreHost">
+          <view class="row-icon">
+            <AppIcon name="refresh" :size="20" color="muted" :weight="1.7" />
+          </view>
+          <view class="row-main">
+            <text class="row-label">恢复默认</text>
+            <text class="row-sub">{{ compactHost(defaultHost) }}</text>
+          </view>
+          <AppIcon name="chevron-right" :size="16" color="muted" :weight="1.9" />
         </view>
       </view>
 
-      <view class="group-title">本站</view>
+      <text class="section">外观</text>
+      <view class="card">
+        <view class="row" hover-class="row-hover" @click="pickThemeRow">
+          <view class="row-icon">
+            <AppIcon name="palette" :size="20" color="muted" :weight="1.7" />
+          </view>
+          <view class="row-main">
+            <text class="row-label">个性化</text>
+            <text class="row-sub">主题与界面外观</text>
+          </view>
+          <text class="row-value">{{ themeLabel }}</text>
+          <AppIcon name="chevron-right" :size="16" color="muted" :weight="1.9" />
+        </view>
+      </view>
+
+      <text class="section">本站</text>
       <view class="card">
         <view class="row">
-          <AppIcon name="info" :size="19" color="ink2" :weight="1.75" />
-          <text class="row-label">站点名称</text>
-          <view class="grow" />
+          <view class="row-icon">
+            <AppIcon name="info" :size="20" color="muted" :weight="1.7" />
+          </view>
+          <view class="row-main">
+            <text class="row-label">站点名称</text>
+            <text class="row-sub">{{ site.config?.site_url || baseUrl() }}</text>
+          </view>
           <text class="row-value">{{ site.siteName }}</text>
         </view>
+
         <view class="row">
-          <AppIcon name="tag" :size="19" color="ink2" :weight="1.75" />
-          <text class="row-label">接口版本</text>
-          <view class="grow" />
+          <view class="row-icon">
+            <AppIcon name="tag" :size="20" color="muted" :weight="1.7" />
+          </view>
+          <view class="row-main">
+            <text class="row-label">接口版本</text>
+            <text class="row-sub">app_api</text>
+          </view>
           <text class="row-value mono">{{ site.config?.api_version || '—' }}</text>
         </view>
+
         <view class="row">
-          <AppIcon name="alert" :size="19" color="ink2" :weight="1.75" />
-          <text class="row-label">注册</text>
-          <view class="grow" />
+          <view class="row-icon">
+            <AppIcon name="user" :size="20" color="muted" :weight="1.7" />
+          </view>
+          <view class="row-main">
+            <text class="row-label">注册</text>
+            <text class="row-sub">新用户是否可以注册</text>
+          </view>
           <text class="row-value">{{ site.config?.allow_register ? '开放' : '已关闭' }}</text>
         </view>
+
         <view class="row">
-          <AppIcon name="upload" :size="19" color="ink2" :weight="1.75" />
-          <text class="row-label">附件上传</text>
-          <view class="grow" />
+          <view class="row-icon">
+            <AppIcon name="upload" :size="20" color="muted" :weight="1.7" />
+          </view>
+          <view class="row-main">
+            <text class="row-label">附件上传</text>
+            <text class="row-sub">发帖时可上传图片</text>
+          </view>
           <text class="row-value">{{ uploadText }}</text>
         </view>
       </view>
 
-      <view class="group-title">本地</view>
+      <text class="section">本地</text>
       <view class="card">
         <view class="row" hover-class="row-hover" @click="clearCache">
-          <AppIcon name="trash" :size="19" color="ink2" :weight="1.75" />
-          <text class="row-label">清除缓存</text>
-          <view class="grow" />
-          <AppIcon name="chevron-right" :size="15" color="muted" :weight="1.8" />
+          <view class="row-icon">
+            <AppIcon name="trash" :size="20" color="muted" :weight="1.7" />
+          </view>
+          <view class="row-main">
+            <text class="row-label">清除缓存</text>
+            <text class="row-sub">列表、搜索历史和公告状态</text>
+          </view>
+          <AppIcon name="chevron-right" :size="16" color="muted" :weight="1.9" />
+        </view>
+
+        <view class="row" hover-class="row-hover" @click="showAbout">
+          <view class="row-icon">
+            <AppIcon name="external" :size="20" color="muted" :weight="1.7" />
+          </view>
+          <view class="row-main">
+            <text class="row-label">关于</text>
+            <text class="row-sub">客户端 v{{ APP_VERSION }} · {{ platformName() }}</text>
+          </view>
+          <AppIcon name="chevron-right" :size="16" color="muted" :weight="1.9" />
         </view>
       </view>
 
@@ -244,14 +354,89 @@ async function clearCache(): Promise<void> {
 <style lang="scss" scoped>
 .body {
   flex: 1;
-  padding: 0 15px 40px;
+  padding: 0 14px 40px;
 }
 
-.group-title {
-  font-size: $fs-xs;
+.hero {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 78%);
+  border: 1px solid var(--line);
+}
+
+.hero-hover {
+  opacity: 0.74;
+}
+
+.hero-mark {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgba(80, 68, 170, 0.12);
+}
+
+.hero-letter {
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.hero-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.hero-title-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.hero-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  max-width: 190px;
+  @include ellipsis;
+}
+
+.hero-chip {
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--line-strong);
   color: var(--muted);
-  padding: 18px 4px 8px;
-  letter-spacing: 0.02em;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+}
+
+.hero-sub {
+  display: block;
+  margin-top: 5px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  @include ellipsis;
+}
+
+.section {
+  display: block;
+  padding: 20px 6px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .card {
@@ -261,54 +446,20 @@ async function clearCache(): Promise<void> {
   box-shadow: var(--shadow-card);
 }
 
-.theme {
-  display: flex;
-  flex-direction: row;
-  padding: 6px;
-  gap: 4px;
-}
-
-.theme-item {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 62px;
-  border-radius: $r-md;
-  border: 1px solid transparent;
-}
-
-.theme-item.is-active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-
-.theme-text {
-  font-size: $fs-xs;
-  color: var(--ink-2);
-}
-
-.theme-item.is-active .theme-text {
-  color: var(--accent);
-  font-weight: 600;
-}
-
 .row {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 11px;
-  min-height: 50px;
-  padding: 0 15px;
+  gap: 13px;
+  min-height: 72px;
+  padding: 13px 16px;
   position: relative;
 
   & + .row::before {
     content: '';
     position: absolute;
-    left: 45px;
-    right: 0;
+    left: 70px;
+    right: 16px;
     top: 0;
     height: 1px;
     background: var(--line);
@@ -320,26 +471,54 @@ async function clearCache(): Promise<void> {
   background: var(--surface-2);
 }
 
-.row-label {
-  font-size: $fs-base;
-  color: var(--ink);
+.row-icon {
+  width: 42px;
+  height: 42px;
   flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface-3);
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-label {
+  display: block;
+  font-size: 15.5px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.row-sub {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--muted);
+  @include ellipsis;
 }
 
 .row-value {
-  font-size: $fs-sm;
+  flex: none;
+  font-size: 13px;
   color: var(--muted);
-  max-width: 180px;
+  max-width: 150px;
   @include ellipsis;
 }
 
 .row-input {
-  flex: 1;
-  min-width: 0;
-  height: 50px;
-  font-size: $fs-sm;
-  color: var(--ink-2);
-  text-align: right;
+  width: 100%;
+  height: 22px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 22px;
+  color: var(--muted);
 }
 
 .input-placeholder {
@@ -348,8 +527,8 @@ async function clearCache(): Promise<void> {
 
 .row-action {
   flex: none;
-  height: 28px;
-  padding: 0 12px;
+  height: 30px;
+  padding: 0 13px;
   border-radius: $r-full;
   background: var(--accent);
   display: flex;
@@ -370,8 +549,8 @@ async function clearCache(): Promise<void> {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 30px 0 10px;
+  gap: 4px;
+  padding: 32px 0 10px;
 }
 
 .foot-text {

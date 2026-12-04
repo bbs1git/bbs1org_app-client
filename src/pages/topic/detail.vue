@@ -12,6 +12,7 @@ import { createReply, fetchTopic } from '@/api/topics'
 import { usePageChrome } from '@/composables/usePageChrome'
 import { highlightColor, highlightLarge, readableHighlight } from '@/core/color'
 import { compactNumber, fullTime, relativeTime } from '@/core/format'
+import { recordHistory } from '@/core/history'
 import { openLogin, openUser, pageQuery } from '@/core/navigate'
 import { copyText } from '@/core/platform'
 import { toast, toastError, toastSuccess } from '@/core/ui'
@@ -107,6 +108,7 @@ async function load(first: boolean): Promise<void> {
       order: order.value,
     })
     topic.value = payload.topic
+    if (first) recordHistory(payload.topic)
     replies.value = first ? payload.replies : replies.value.concat(payload.replies)
     order.value = payload.reply_order
     cursor.value = payload.next_cursor || ''

@@ -17,6 +17,7 @@ export const routes = {
   login: '/pages/user/login',
   user: '/pages/user/detail',
   site: '/pages/settings/site',
+  history: '/pages/history/index',
 } as const
 
 export type MainRoute = typeof routes.home | typeof routes.notifications | typeof routes.profile
@@ -58,6 +59,14 @@ export function openSearch(): void {
 
 export function openSiteSettings(): void {
   uni.navigateTo({ url: routes.site })
+}
+
+export function openNotifications(): void {
+  uni.navigateTo({ url: routes.notifications })
+}
+
+export function openHistory(): void {
+  uni.navigateTo({ url: routes.history })
 }
 
 export interface LoginQuery {
