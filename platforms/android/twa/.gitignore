@@ -1,0 +1,17 @@
+app/
+.gradle/
+gradle/
+gradlew
+gradlew.bat
+settings.gradle
+build.gradle
+build/
+gradle.properties
+manifest-checksum.txt
+app-release-signed.apk
+app-release-unsigned-aligned.apk
+app-release-unsigned.apk
+app-release-bundle.aab
+app-release-bundle.aab.idsig
+*.idsig
+dist/

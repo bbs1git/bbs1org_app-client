@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "bbs1 HarmonyOS 客户端"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "bbs1 论坛客户端"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "bbs1"
+    },
+    {
+      "name": "work_desc",
+      "value": "后台检查 bbs1 新通知"
+    }
+  ]
+}

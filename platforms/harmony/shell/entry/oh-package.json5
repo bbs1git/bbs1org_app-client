@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "bbs1 HarmonyOS entry module",
+  "main": "",
+  "author": "bbs1",
+  "license": "",
+  "dependencies": {}
+}

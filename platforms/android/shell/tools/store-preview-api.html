@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+      background:
+        radial-gradient(circle at 84% 8%, rgba(57, 216, 135, .22), transparent 34%),
+        radial-gradient(circle at 8% 90%, rgba(23, 163, 90, .18), transparent 34%),
+        linear-gradient(145deg, #0d1712 0%, #10241a 52%, #07110c 100%);
+      color: #f4fbf7;
+      padding: 54px 64px;
+    }
+    .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 34px; }
+    .brand { display: flex; align-items: center; gap: 14px; font-weight: 800; letter-spacing: .2px; }
+    .logo {
+      width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+      background: linear-gradient(145deg, #25c173, #0b7b43);
+      box-shadow: 0 14px 34px rgba(15, 160, 87, .32);
+      font-size: 26px; line-height: 1;
+    }
+    .brand small { display: block; color: #8fae9f; font-size: 13px; font-weight: 500; margin-top: 3px; }
+    .tag {
+      padding: 9px 15px; border: 1px solid rgba(130, 240, 180, .24); border-radius: 999px;
+      background: rgba(33, 194, 111, .1); color: #8df0b9; font-size: 13px; font-weight: 700;
+    }
+    .grid { display: grid; grid-template-columns: 1.03fr .97fr; gap: 28px; }
+    .card {
+      border: 1px solid rgba(151, 231, 189, .15); border-radius: 28px;
+      background: linear-gradient(160deg, rgba(30, 57, 43, .82), rgba(10, 24, 17, .9));
+      box-shadow: 0 26px 90px rgba(0, 0, 0, .36), inset 0 1px rgba(255, 255, 255, .05);
+      padding: 30px;
+    }
+    h1 { margin: 0; font-size: 30px; letter-spacing: -.4px; }
+    .sub { margin: 10px 0 0; color: #9cb7a9; font-size: 15px; line-height: 1.7; }
+    .endpoint {
+      margin-top: 24px; display: flex; align-items: center; gap: 10px;
+      border: 1px solid rgba(136, 231, 181, .16); border-radius: 16px;
+      background: rgba(3, 13, 8, .5); padding: 14px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: #c5f5d8;
+    }
+    .method { color: #0b1b12; background: #74e9a7; border-radius: 7px; padding: 4px 8px; font-weight: 900; font-size: 11px; }
+    .chips { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+    .chip { border: 1px solid rgba(162, 222, 190, .16); border-radius: 999px; padding: 8px 13px; color: #a9c7b8; font-size: 12px; background: rgba(255, 255, 255, .025); }
+    .code {
+      margin-top: 24px; padding: 22px 24px; border-radius: 20px; background: #06100b;
+      border: 1px solid rgba(112, 236, 170, .12); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px; line-height: 1.85; color: #c7d8cf; overflow: hidden;
+    }
+    .k { color: #71e5a7; } .s { color: #f1d38a; } .n { color: #8fc7ff; } .m { color: #849e91; }
+    .right { display: flex; flex-direction: column; gap: 18px; }
+    .feature { display: flex; gap: 15px; align-items: flex-start; padding: 17px 18px; border-radius: 18px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(154, 227, 190, .1); }
+    .num { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 9px; display: grid; place-items: center; background: rgba(66, 216, 138, .16); color: #72eba8; font-weight: 800; font-size: 13px; }
+    .feature strong { display: block; font-size: 15px; margin-bottom: 4px; }
+    .feature span { color: #90aa9d; font-size: 13px; line-height: 1.6; }
+    .footer { display: flex; justify-content: space-between; margin-top: 28px; color: #6f8b7d; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand">
+      <div class="logo">✚</div>
+      <div>安卓通知接口<small>bbs1.org 插件市场预览</small></div>
+    </div>
+    <div class="tag">只读 API · 不标记已读</div>
+  </div>
+  <div class="grid">
+    <section class="card">
+      <h1>把未读通知交给客户端</h1>
+      <p class="sub">复用 WebView 登录 Cookie，返回未读数量和最新一条未读通知。客户端据此判断是否弹系统通知。</p>
+      <div class="endpoint"><span class="method">GET</span>/index.php?a=apk_notify_api</div>
+      <div class="chips"><span class="chip">Cookie 鉴权</span><span class="chip">不修改通知状态</span><span class="chip">支持主题 / 提及 / 私信</span></div>
+      <div class="code">
+<span class="m">// 已登录响应示例</span><br>
+{<br>
+&nbsp;&nbsp;<span class="k">"ok"</span>: <span class="n">true</span>, <span class="k">"login"</span>: <span class="n">true</span>,<br>
+&nbsp;&nbsp;<span class="k">"uid"</span>: <span class="n">1001</span>, <span class="k">"unread"</span>: <span class="n">3</span>,<br>
+&nbsp;&nbsp;<span class="k">"latest"</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">"id"</span>: <span class="n">735</span>, <span class="k">"kind_label"</span>: <span class="s">"提及"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">"sender"</span>: <span class="s">"alice"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">"content"</span>: <span class="s">"在主题《安卓客户端体验》中提到你"</span><br>
+&nbsp;&nbsp;}<br>
+}
+      </div>
+    </section>
+    <aside class="right">
+      <div class="card">
+        <h1 style="font-size:22px">客户端拿到什么</h1>
+        <p class="sub" style="margin-bottom:18px">足够触发通知，又不暴露其他用户的数据。</p>
+        <div class="feature"><div class="num">1</div><div><strong>未读数</strong><span>用于角标和“你有 N 条新通知”的兜底文案。</span></div></div>
+        <div class="feature" style="margin-top:12px"><div class="num">2</div><div><strong>最新通知 ID</strong><span>客户端记录上次 ID，只有出现更大的 ID 才提醒。</span></div></div>
+        <div class="feature" style="margin-top:12px"><div class="num">3</div><div><strong>跳转地址</strong><span>点击通知直接回到对应主题、用户页或通知列表。</span></div></div>
+      </div>
+      <div class="card" style="padding:22px 26px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:16px">
+          <div><strong style="font-size:16px">未登录也不会报错</strong><div class="sub" style="margin-top:5px">返回 login=false，客户端静默等待下一次登录。</div></div>
+          <div style="font-family:ui-monospace,Menlo,monospace;color:#72eba8;font-size:13px">200 OK</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <div class="footer"><span>示例数据均为虚构，不包含真实账号信息</span><span>apk_notify · v1.0.0</span></div>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">bbs1</string>
+    <string name="notification_channel_name">论坛新通知</string>
+    <string name="notification_channel_description">有新回复、提及或私信时提醒你</string>
+    <string name="shortcut_notification_settings">通知设置</string>
+    <string name="shortcut_notification_disabled">通知设置暂不可用</string>
+</resources>

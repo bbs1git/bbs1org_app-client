@@ -10,7 +10,7 @@ import { readStore, writeStore } from './storage'
  *   2. 编译期环境变量 VITE_API_BASE_URL
  *   3. 下面这个默认值
  * 本地调试用第 2 个，不用改这个文件，打正式包也不会把本地地址带进去：
- *   VITE_API_BASE_URL=http://127.0.0.1:8099 npm run dev:h5
+ *   cd app-client/app && VITE_API_BASE_URL=http://127.0.0.1:8099 npm run dev:h5
  */
 
 const DEFAULT_BASE_URL = 'https://bbs1.org'

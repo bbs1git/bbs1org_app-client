@@ -1,0 +1,42 @@
+{
+  "packageId": "org.bbs1.app",
+  "host": "bbs1.org",
+  "name": "bbs1.org",
+  "launcherName": "bbs1",
+  "display": "standalone",
+  "themeColor": "#ffffff",
+  "themeColorDark": "#0f172a",
+  "navigationColor": "#ffffff",
+  "navigationColorDark": "#0f172a",
+  "navigationDividerColor": "#e5e7eb",
+  "navigationDividerColorDark": "#1f2937",
+  "backgroundColor": "#ffffff",
+  "enableNotifications": true,
+  "startUrl": "/?app=1",
+  "iconUrl": "https://bbs1.org/icons/icon-512.png",
+  "maskableIconUrl": "https://bbs1.org/icons/icon-maskable-512.png",
+  "monochromeIconUrl": "https://bbs1.org/icons/icon-monochrome-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "../shell/keystore/bbs1-release.jks",
+    "alias": "bbs1"
+  },
+  "appVersion": "1.2.4",
+  "appVersionCode": 9,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://bbs1.org/manifest.webmanifest",
+  "fullScopeUrl": "https://bbs1.org/",
+  "minSdkVersion": 23,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fallbackType": "webview"
+}

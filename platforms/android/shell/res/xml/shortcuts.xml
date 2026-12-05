@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_settings"
+        android:shortcutDisabledMessage="@string/shortcut_notification_disabled"
+        android:shortcutId="notification_settings"
+        android:shortcutLongLabel="@string/shortcut_notification_settings"
+        android:shortcutShortLabel="@string/shortcut_notification_settings">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="org.bbs1.app.NotificationSettingsActivity"
+            android:targetPackage="org.bbs1.app" />
+    </shortcut>
+</shortcuts>
