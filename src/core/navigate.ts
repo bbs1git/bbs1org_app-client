@@ -22,6 +22,22 @@ export const routes = {
 
 export type MainRoute = typeof routes.home | typeof routes.notifications | typeof routes.profile
 export type SearchField = 'title' | 'body' | 'reply'
+export type ProfileTab =
+  | 'topics'
+  | 'replies'
+  | 'favorites'
+  | 'likes'
+  | 'points'
+  | 'collections'
+  | 'level'
+  | 'activity'
+  | 'checkin'
+  | 'badges'
+  | 'titles'
+  | 'orders'
+  | 'assets'
+  | 'privacy'
+  | 'accounts'
 
 function query(params: Record<string, string | number | undefined>): string {
   const parts: string[] = []
@@ -45,9 +61,13 @@ export function openTopic(id: number): void {
   uni.navigateTo({ url: routes.topic + query({ id }) })
 }
 
-export function openUser(id: number): void {
+export function userRoute(id: number, tab?: ProfileTab): string {
+  return routes.user + query({ id, tab })
+}
+
+export function openUser(id: number, tab?: ProfileTab): void {
   if (id <= 0) return
-  uni.navigateTo({ url: routes.user + query({ id }) })
+  uni.navigateTo({ url: userRoute(id, tab) })
 }
 
 export function openCreate(forumId?: number): void {

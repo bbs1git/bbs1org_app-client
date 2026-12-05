@@ -215,20 +215,20 @@ function compactHost(value: string): string {
           </view>
           <view class="row-main">
             <text class="row-label">站点地址</text>
-          <input
-            v-model="hostDraft"
-            class="row-input"
-            type="text"
-            placeholder="https://example.com"
-            placeholder-class="input-placeholder"
-            :confirm-type="'done'"
-            @confirm="applyHost"
-          />
+            <input
+              v-model="hostDraft"
+              class="row-input"
+              type="text"
+              placeholder="https://example.com"
+              placeholder-class="input-placeholder"
+              :confirm-type="'done'"
+              @confirm="applyHost"
+            />
           </view>
           <view v-if="hostChanged" class="row-action" hover-class="row-action-hover" @click="applyHost">
             <text class="row-action-text">应用</text>
           </view>
-          <AppIcon v-else name="chevron-right" :size="16" color="muted" :weight="1.9" />
+          <AppIcon v-else name="edit" :size="16" color="muted" :weight="1.8" />
         </view>
 
         <view class="row" hover-class="row-hover" @click="checkConnection">
@@ -240,8 +240,9 @@ function compactHost(value: string): string {
             <text class="row-sub">接口连通性</text>
           </view>
           <view class="grow" />
-          <text class="row-value">{{ checking ? '连接中…' : '检测' }}</text>
-          <AppIcon name="chevron-right" :size="16" color="muted" :weight="1.9" />
+          <view class="row-test" hover-class="row-test-hover" @click.stop="checkConnection">
+            <text class="row-test-text">{{ checking ? '连接中…' : '检测' }}</text>
+          </view>
         </view>
 
         <view v-if="canRestore" class="row" hover-class="row-hover" @click="restoreHost">
@@ -252,7 +253,6 @@ function compactHost(value: string): string {
             <text class="row-label">恢复默认</text>
             <text class="row-sub">{{ compactHost(defaultHost) }}</text>
           </view>
-          <AppIcon name="chevron-right" :size="16" color="muted" :weight="1.9" />
         </view>
       </view>
 
@@ -541,6 +541,26 @@ function compactHost(value: string): string {
   font-size: $fs-xs;
   font-weight: 600;
   color: var(--accent-ink);
+}
+
+.row-test {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: $r-full;
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+}
+
+.row-test-hover {
+  background: var(--surface-3);
+}
+
+.row-test-text {
+  font-size: $fs-xs;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .foot {

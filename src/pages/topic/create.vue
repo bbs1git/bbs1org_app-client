@@ -2,12 +2,13 @@
 import { computed, ref } from 'vue'
 import { onLoad, onPageScroll } from '@dcloudio/uni-app'
 import AppIcon from '@/components/AppIcon.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import NavBar from '@/components/NavBar.vue'
 import { createTopic } from '@/api/topics'
 import { uploadFile } from '@/api/upload'
 import { usePageChrome } from '@/composables/usePageChrome'
 import { charCount } from '@/core/format'
-import { pageQuery, routes } from '@/core/navigate'
+import { openLogin, pageQuery, routes } from '@/core/navigate'
 import { chooseImage } from '@/core/platform'
 import { actionSheet, toast, toastError, toastSuccess, withLoading } from '@/core/ui'
 import { useFeedStore } from '@/stores/feed'
@@ -162,7 +163,7 @@ async function submit(): Promise<void> {
 <template>
   <view class="page-shell" :class="ui.themeClass">
     <NavBar :scrolled="scrolled" title="发布主题">
-      <template #right>
+      <template v-if="session.loggedIn" #right>
         <view class="publish" :class="{ 'is-disabled': !canSubmit }" hover-class="publish-hover" @click="submit">
           <text class="publish-text">{{ submitting ? '发布中' : '发布' }}</text>
         </view>
@@ -170,9 +171,14 @@ async function submit(): Promise<void> {
     </NavBar>
 
     <view class="body" :style="{ paddingTop: contentTop() }">
-      <view v-if="!session.loggedIn" class="guard">
-        <text class="guard-text">请先登录后再发布主题</text>
-      </view>
+      <EmptyState
+        v-if="!session.loggedIn"
+        icon="lock"
+        title="登录后发布主题"
+        description="登录后即可选择版块、填写标题和正文"
+        action="去登录"
+        @action="openLogin({ redirect: routes.create })"
+      />
 
       <template v-else>
         <view class="form">
@@ -275,17 +281,6 @@ async function submit(): Promise<void> {
   font-size: $fs-sm;
   font-weight: 600;
   color: var(--accent-ink);
-}
-
-.guard {
-  padding: 60px $sp-6;
-  display: flex;
-  justify-content: center;
-}
-
-.guard-text {
-  font-size: $fs-sm;
-  color: var(--muted);
 }
 
 .form {

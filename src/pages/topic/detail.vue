@@ -2,6 +2,7 @@
 import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue'
 import { onLoad, onPageScroll, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
 import Composer from '@/components/Composer.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadMore from '@/components/LoadMore.vue'
@@ -17,6 +18,7 @@ import { compactNumber, fullTime, relativeTime } from '@/core/format'
 import { recordHistory } from '@/core/history'
 import { openLogin, openUser, pageQuery } from '@/core/navigate'
 import { copyText } from '@/core/platform'
+import { loadPluginAssets } from '@/core/pluginAssets'
 import { haptic, toast, toastError, toastSuccess, withLoading } from '@/core/ui'
 import { useSessionStore } from '@/stores/session'
 import { useSiteStore } from '@/stores/site'
@@ -155,6 +157,7 @@ async function load(first: boolean): Promise<void> {
       order: order.value,
       limit: pageSize.value,
     })
+    loadPluginAssets(payload.assets)
     topic.value = payload.topic
     if (first) recordHistory(payload.topic)
     replies.value = first ? payload.replies : replies.value.concat(payload.replies)
@@ -754,7 +757,7 @@ async function share(): Promise<void> {
 
 .head {
   background: var(--surface);
-  padding: 16px 15px 18px;
+  padding: 18px 15px 16px;
 }
 
 .head-line {
@@ -781,9 +784,9 @@ async function share(): Promise<void> {
 
 .head-title {
   display: inline;
-  font-size: $fs-xl;
+  font-size: 22px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.34;
   color: var(--ink);
   letter-spacing: -0.01em;
 }
@@ -793,7 +796,7 @@ async function share(): Promise<void> {
   flex-direction: row;
   align-items: center;
   gap: 10px;
-  margin-top: 14px;
+  margin-top: 15px;
 }
 
 .head-author-main {
@@ -815,7 +818,7 @@ async function share(): Promise<void> {
 }
 
 .head-content {
-  margin-top: 16px;
+  margin-top: 17px;
 }
 
 .head-actions {
@@ -823,8 +826,8 @@ async function share(): Promise<void> {
   flex-direction: row;
   align-items: center;
   gap: 4px;
-  margin-top: 16px;
-  padding-top: 10px;
+  margin-top: 18px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 
@@ -833,8 +836,8 @@ async function share(): Promise<void> {
   flex-direction: row;
   align-items: center;
   gap: 5px;
-  height: 32px;
-  padding: 0 9px;
+  height: 34px;
+  padding: 0 10px;
   border-radius: $r-full;
   color: var(--muted);
 
@@ -876,11 +879,11 @@ async function share(): Promise<void> {
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  padding: 18px 15px 10px;
+  padding: 18px 15px 11px;
 }
 
 .replies-title {
-  font-size: $fs-base;
+  font-size: 15px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -896,8 +899,8 @@ async function share(): Promise<void> {
   flex-direction: row;
   align-items: center;
   gap: 4px;
-  height: 28px;
-  padding: 0 10px;
+  height: 30px;
+  padding: 0 11px;
   border-radius: $r-full;
   background: var(--surface-2);
 }
@@ -929,8 +932,8 @@ async function share(): Promise<void> {
 .page-anchor-line {
   flex: 1;
   height: 1px;
-  background: var(--line);
-  transform: scaleY(0.6);
+  background: var(--line-list);
+  transform: scaleY(0.5);
 }
 
 .page-anchor-label {
@@ -975,7 +978,7 @@ async function share(): Promise<void> {
   border-radius: $r-full;
   background: var(--surface);
   border: 1px solid var(--line-strong);
-  box-shadow: 0 4px 18px rgba(20, 20, 40, 0.12);
+  box-shadow: 0 6px 20px rgba(20, 20, 40, 0.1);
 }
 
 .pager-capsule-hover {
@@ -1005,9 +1008,8 @@ async function share(): Promise<void> {
   z-index: 2;
   width: min(316px, calc(100vw - 24px));
   padding: 14px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--surface);
-  border: 1px solid var(--line);
   box-shadow: var(--shadow-float);
   transform-origin: 100% 100%;
   animation: pager-pop 0.18s cubic-bezier(0.2, 0.8, 0.3, 1) both;
@@ -1188,7 +1190,7 @@ async function share(): Promise<void> {
   bottom: 0;
   z-index: 60;
   background: var(--surface);
-  padding: $sp-2 $sp-3;
+  padding: $sp-2 15px;
   padding-bottom: calc(#{$sp-2} + constant(safe-area-inset-bottom));
   padding-bottom: calc(#{$sp-2} + env(safe-area-inset-bottom));
 
@@ -1209,7 +1211,7 @@ async function share(): Promise<void> {
   flex-direction: row;
   align-items: center;
   gap: $sp-2;
-  height: 40px;
+  height: 42px;
   padding: 0 14px;
   border-radius: $r-full;
   background: var(--surface-2);

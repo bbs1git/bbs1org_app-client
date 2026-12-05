@@ -6,16 +6,16 @@ import { useSessionStore } from './session'
 import type { NotificationItem } from '@/core/types'
 
 export const useNotificationStore = defineStore('notifications', () => {
+  const session = useSessionStore()
   const items = ref<NotificationItem[]>([])
-  const unread = ref(0)
+  // 先用本地会话里的未读数垫着，冷启动时头像角标不会闪一下才出现。
+  const unread = ref(Math.max(0, Number(session.user?.unread_notifications) || 0))
   const cursor = ref('')
   const hasMore = ref(true)
   const loaded = ref(false)
   const loading = ref(false)
   const refreshing = ref(false)
   const error = ref('')
-
-  const session = useSessionStore()
 
   const hasUnread = computed(() => unread.value > 0)
 

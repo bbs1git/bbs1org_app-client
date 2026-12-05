@@ -320,7 +320,7 @@ async function refresh(): Promise<void> {
   flex-direction: row;
   align-items: center;
   gap: 8px;
-  padding: 0 16px 0 18px;
+  padding: 0 14px 0 15px;
 }
 
 .header-main {
@@ -349,7 +349,7 @@ async function refresh(): Promise<void> {
   line-height: 1.2;
   color: var(--ink);
   letter-spacing: -0.025em;
-  max-width: 220px;
+  max-width: 240px;
   @include ellipsis;
 }
 
@@ -362,10 +362,10 @@ async function refresh(): Promise<void> {
 }
 
 .meta-dot {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--accent);
 }
 
 .meta-text {
@@ -460,7 +460,7 @@ async function refresh(): Promise<void> {
   flex-direction: row;
   align-items: flex-start;
   gap: $sp-2;
-  margin: 12px 18px;
+  margin: 12px 15px;
   padding: 11px 12px;
   border-radius: 12px;
   background: var(--surface);

@@ -82,3 +82,24 @@ export function copyText(text: string): Promise<boolean> {
 export function previewImage(urls: string[], current: string): void {
   uni.previewImage({ urls, current })
 }
+
+/** 打开站外链接。H5 新窗口，App 交给系统浏览器，小程序退化为复制链接。 */
+export function openExternalUrl(url: string): void {
+  // #ifdef H5
+  window.open(url, '_blank', 'noopener,noreferrer')
+  // #endif
+  // #ifdef APP-PLUS
+  type PlusRuntime = { openURL: (target: string) => void }
+  const plusRuntime = (globalThis as unknown as { plus?: { runtime?: PlusRuntime } }).plus?.runtime
+  if (plusRuntime) {
+    plusRuntime.openURL(url)
+    return
+  }
+  // #endif
+  // #ifndef H5
+  uni.setClipboardData({
+    data: url,
+    success: () => uni.showToast({ title: '链接已复制', icon: 'none' }),
+  })
+  // #endif
+}

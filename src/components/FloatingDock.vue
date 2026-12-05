@@ -51,7 +51,6 @@ function account(): void {
         <view class="home-pill">
           <AppIcon name="home" :size="20" color="accent" :weight="1.9" />
         </view>
-        <text v-if="badge" class="dock-badge">{{ badge }}</text>
       </view>
 
       <view class="dock-item" hover-class="dock-hover" @click="refresh">
@@ -61,13 +60,15 @@ function account(): void {
       </view>
 
       <view class="dock-item" hover-class="dock-hover" @click="account">
-        <Avatar
-          v-if="session.user"
-          :src="session.user.avatar_url"
-          :name="session.user.username"
-          :seed="session.user.id"
-          :size="21"
-        />
+        <view v-if="session.user" class="dock-avatar-wrap">
+          <Avatar
+            :src="session.user.avatar_url"
+            :name="session.user.username"
+            :seed="session.user.id"
+            :size="21"
+          />
+          <text v-if="badge" class="dock-badge dock-badge-avatar">{{ badge }}</text>
+        </view>
         <view v-else class="dock-guest">
           <AppIcon name="user" :size="21" color="ink2" :weight="1.9" />
         </view>
@@ -142,6 +143,31 @@ function account(): void {
   line-height: 20px;
   text-align: center;
   font-family: $font-mono;
+}
+
+.dock-avatar-wrap {
+  position: relative;
+  width: 21px;
+  height: 21px;
+}
+
+.dock-badge-avatar {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border: 1.5px solid var(--surface);
+  border-radius: 8px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 9px;
+  line-height: 1;
 }
 
 .dock-icon {

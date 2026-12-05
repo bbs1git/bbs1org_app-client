@@ -27,6 +27,8 @@ const props = withDefaults(
     liked?: boolean
     likeCount?: number
     likeBusy?: boolean
+    /** 个人主页类列表用：正文压到三行，主题详情不传，保持全文 */
+    clamp?: boolean
     last?: boolean
   }>(),
   {
@@ -44,6 +46,7 @@ const props = withDefaults(
     liked: false,
     likeCount: 0,
     likeBusy: false,
+    clamp: false,
     last: false,
   },
 )
@@ -95,7 +98,7 @@ function onAuthor(event: Event): void {
         <text v-if="time" class="reply-time">{{ time }}</text>
       </view>
 
-      <view class="reply-body" :class="{ 'is-notice': notice }">
+      <view class="reply-body" :class="{ 'is-notice': notice, 'is-clamp': clamp }">
         <RichContent v-if="bodyHtml" :html="bodyHtml" :text="bodyText" />
         <text v-else class="reply-text">{{ bodyText }}</text>
       </view>
@@ -131,8 +134,8 @@ function onAuthor(event: Event): void {
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  gap: 10px;
-  padding: 14px 15px;
+  gap: 11px;
+  padding: 14px 15px 15px;
   position: relative;
   background: var(--surface);
 
@@ -144,6 +147,8 @@ function onAuthor(event: Event): void {
     bottom: 0;
     height: 1px;
     background: var(--line-list);
+    transform: scaleY(0.5);
+    transform-origin: 0 100%;
   }
 
   &:last-child::after {
@@ -204,7 +209,7 @@ function onAuthor(event: Event): void {
 .reply-name {
   font-size: $fs-sm;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--ink);
   max-width: 130px;
   @include ellipsis;
 }
@@ -215,13 +220,13 @@ function onAuthor(event: Event): void {
 }
 
 .reply-time {
-  font-size: $fs-xs;
+  font-size: 11.5px;
   color: var(--muted);
   flex: none;
 }
 
 .reply-body {
-  margin-top: 7px;
+  margin-top: 6px;
   font-size: $fs-base;
 }
 
@@ -236,12 +241,16 @@ function onAuthor(event: Event): void {
   @include clamp-lines(3);
 }
 
+.reply-body.is-clamp .reply-text {
+  @include clamp-lines(3);
+}
+
 .reply-actions {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  margin: 7px 0 -4px -7px;
+  margin: 8px 0 -4px -7px;
 }
 
 .reply-action {

@@ -36,13 +36,51 @@ export async function login(
 export interface RegisterForm {
   username: string
   email: string
+  email_code: string
   password: string
   password_confirm: string
+  challenge?: LoginChallenge
 }
 
-export async function register(form: RegisterForm): Promise<Account> {
-  const data = await post<LoginPayload>('/auth/register', { ...form, ...deviceInfo() }, { auth: false })
-  return adopt(data)
+export interface RegisterPending {
+  handled?: boolean
+  pending?: boolean
+  redirect?: string
+  message?: string
+}
+
+export type RegisterResult = Account | RegisterPending
+
+export function isRegisterPending(result: RegisterResult): result is RegisterPending {
+  return !('id' in result) || !('username' in result)
+}
+
+export async function register(form: RegisterForm): Promise<RegisterResult> {
+  const { challenge, ...fields } = form
+  const body: Record<string, unknown> = { ...fields, ...deviceInfo() }
+  if (challenge && challenge.token) body[challenge.field] = challenge.token
+  const data = await post<LoginPayload | RegisterPending>('/auth/register', body, {
+    auth: false,
+    form: true,
+  })
+  if (!data || !('access_token' in data)) return (data || {}) as RegisterPending
+  return adopt(data as LoginPayload)
+}
+
+export interface EmailCodeResult {
+  message: string
+  cooldown: number
+  expires_in: number
+  mail_preview?: { to?: string; subject?: string; body?: string }
+}
+
+export async function sendRegisterCode(
+  email: string,
+  challenge?: LoginChallenge,
+): Promise<EmailCodeResult> {
+  const body: Record<string, unknown> = { email }
+  if (challenge && challenge.token) body[challenge.field] = challenge.token
+  return post<EmailCodeResult>('/auth/register/code', body, { auth: false, form: true })
 }
 
 export async function logout(): Promise<void> {

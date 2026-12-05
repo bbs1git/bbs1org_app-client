@@ -54,7 +54,7 @@ function scrollToTop(): void {
     <view class="navbar-status" :style="{ height: ui.statusBarHeight + 'px' }" />
     <view
       class="navbar-inner"
-      :style="{ height: ui.navContent + 'px', paddingRight: rightPad, paddingLeft: '16px' }"
+      :style="{ height: ui.navContent + 'px', paddingRight: rightPad, paddingLeft: '15px' }"
     >
       <view class="navbar-left">
         <view v-if="canBack" class="navbar-btn" hover-class="navbar-btn-hover" @click="onBack">
@@ -150,7 +150,7 @@ function scrollToTop(): void {
 }
 
 .navbar-title-text {
-  font-size: $fs-md;
+  font-size: 16px;
   font-weight: 600;
   color: var(--ink);
   max-width: 100%;

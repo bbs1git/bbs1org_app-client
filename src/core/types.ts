@@ -70,6 +70,24 @@ export interface NotificationItem {
   sender: Author | null
 }
 
+export interface RegistrationCaptcha {
+  required: boolean
+  provider: string
+  site_key: string
+  token_field: string
+  script_url: string
+}
+
+export interface RegistrationConfig {
+  email_code_required: boolean
+  email_code_length: number
+  email_code_ttl: number
+  email_code_resend_seconds: number
+  email_suffixes: string[]
+  email_local_mode: '' | 'digits' | 'alnum'
+  captcha: RegistrationCaptcha
+}
+
 export interface SiteConfig {
   api_version: string
   site_name: string
@@ -77,6 +95,7 @@ export interface SiteConfig {
   allow_register: boolean
   announcement: string
   login: { wechat: boolean; wechat_auto_register: boolean }
+  registration?: RegistrationConfig
   upload: { enabled: boolean; max_mb: number }
   update: { min_app_version: string; url: string }
   limits: {
@@ -118,12 +137,25 @@ export interface Paged<T, K extends string> {
 export type TopicPage = Paged<Topic, 'topics'> & { topics: Topic[] }
 export type ReplyPage = Paged<Reply, 'replies'> & { replies: Reply[] }
 
+/** 插件在正文钩子里按需登记的静态资源，客户端负责把 CSS 挂到页面上。 */
+export interface PluginAsset {
+  id: string
+  type: string
+  url: string
+}
+
+export interface PluginAssets {
+  css?: PluginAsset[]
+  js?: PluginAsset[]
+}
+
 export interface TopicDetailPayload {
   topic: TopicDetail
   replies: Reply[]
   reply_order: 'asc' | 'desc'
   next_cursor: string | null
   has_more: boolean
+  assets?: PluginAssets
 }
 
 export interface NotificationPage {

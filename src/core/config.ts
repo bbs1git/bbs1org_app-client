@@ -60,6 +60,11 @@ export function assetBaseUrl(): string {
   return baseUrl()
 }
 
+/** 官网统一的品牌图标。站点换图标时客户端不用重新发版。 */
+export function brandIconUrl(): string {
+  return assetBaseUrl() + '/app/assets/index.svg'
+}
+
 export function setBaseUrl(url: string): string {
   const next = normalize(url) || defaultBaseUrl()
   cached = next

@@ -92,7 +92,7 @@ function open(): void {
       </view>
 
       <view class="topic-foot">
-        <text class="topic-author">{{ topic.author.username }}</text>
+        <text class="topic-forum">{{ topic.forum.name }}</text>
 
         <view class="stat">
           <AppIcon name="comment" :size="14" :weight="1.7" />
@@ -112,9 +112,9 @@ function open(): void {
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  gap: 13px;
+  gap: 12px;
   background: var(--surface);
-  padding: 11px 15px 12px;
+  padding: 12px 15px 13px;
   position: relative;
 
   &::after {
@@ -125,6 +125,8 @@ function open(): void {
     bottom: 0;
     height: 1px;
     background: var(--line-list);
+    transform: scaleY(0.5);
+    transform-origin: 0 100%;
   }
 }
 
@@ -171,8 +173,8 @@ function open(): void {
 }
 
 .tag-pin {
-  background: var(--surface-3);
-  color: var(--warn);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -180,11 +182,11 @@ function open(): void {
   flex: 1;
   min-width: 0;
   display: block;
-  font-size: 16.5px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.42;
+  line-height: 1.45;
   color: var(--ink);
-  letter-spacing: -0.012em;
+  letter-spacing: -0.01em;
   @include clamp-lines(2);
 }
 
@@ -232,10 +234,10 @@ function open(): void {
   flex-direction: row;
   align-items: center;
   gap: 7px;
-  margin-top: 5px;
+  margin-top: 6px;
 }
 
-.topic-author {
+.topic-forum {
   font-size: 13px;
   color: var(--muted);
   max-width: 120px;

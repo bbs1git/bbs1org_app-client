@@ -20,6 +20,7 @@ const props = withDefaults(
 )
 
 const failed = ref(false)
+const loaded = ref(false)
 
 /**
  * 服务端曾把 data: 头像当成相对路径拼上了站点域名，变成
@@ -36,10 +37,12 @@ watch(
   () => props.src,
   () => {
     failed.value = false
+    loaded.value = false
   },
 )
 
 const showImage = computed(() => !!source.value && !failed.value)
+const showLetter = computed(() => !showImage.value || !loaded.value)
 const letter = computed(() => {
   const text = (props.name || '').trim()
   return text ? Array.from(text)[0].toUpperCase() : '?'
@@ -48,7 +51,8 @@ const letter = computed(() => {
 const style = computed(() => {
   const size = props.size + 'px'
   const box: Record<string, string> = { width: size, height: size }
-  if (!showImage.value) box.background = letterColor(props.seed || props.name || '?')
+  // 图片加载完成前也先铺字母底色：慢网、外链被墙、SVG 解析失败都不会出现空白圆圈。
+  if (!showImage.value || !loaded.value) box.background = letterColor(props.seed || props.name || '?')
   return box
 })
 
@@ -56,21 +60,24 @@ const radius = computed(() => (props.shape === 'square' ? Math.round(props.size 
 </script>
 
 <template>
-  <view class="avatar" :style="{ ...style, borderRadius: radius }">
+  <view class="avatar" :class="{ 'is-loaded': showImage && loaded }" :style="{ ...style, borderRadius: radius }">
+    <text v-if="showLetter" class="avatar-letter" :style="{ fontSize: Math.round(size * 0.42) + 'px' }">{{ letter }}</text>
     <image
       v-if="showImage"
       class="avatar-img"
+      :class="{ 'is-visible': loaded }"
       :src="source"
       mode="aspectFill"
       :style="{ borderRadius: radius }"
+      @load="loaded = true"
       @error="failed = true"
     />
-    <text v-else class="avatar-letter" :style="{ fontSize: Math.round(size * 0.42) + 'px' }">{{ letter }}</text>
   </view>
 </template>
 
 <style lang="scss" scoped>
 .avatar {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
@@ -79,12 +86,30 @@ const radius = computed(() => (props.shape === 'square' ? Math.round(props.size 
   background: var(--surface-3);
 }
 
+.avatar.is-loaded {
+  background: var(--surface-3);
+}
+
 .avatar-img {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.avatar-img.is-visible {
+  opacity: 1;
 }
 
 .avatar-letter {
+  position: relative;
+  z-index: 0;
   color: #fff;
   font-weight: 600;
   line-height: 1;

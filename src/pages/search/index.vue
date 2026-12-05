@@ -183,12 +183,12 @@ function goBack(): void {
 <template>
   <view class="page-shell" :class="ui.themeClass">
     <view class="searchbar" :class="{ 'is-scrolled': scrolled }">
-      <view class="searchbar-status" :style="{ height: ui.statusBarHeight + 'px' }" />
+      <view class="searchbar-status" :style="{ height: ui.statusBarHeight + 14 + 'px' }" />
       <view class="searchbar-inner" :style="{ height: ui.navContent + 'px' }">
         <view class="back" hover-class="back-hover" @click="goBack">
           <AppIcon name="chevron-left" :size="22" color="ink" :weight="1.9" />
         </view>
-        <view class="input-wrap">
+        <view class="input-wrap" :class="{ 'is-focused': inputFocused }">
           <AppIcon name="search" :size="16" color="muted" :weight="1.8" />
           <input
             v-model="keyword"
@@ -198,6 +198,8 @@ function goBack(): void {
             placeholder-class="input-placeholder"
             confirm-type="search"
             :focus="inputFocused"
+            @focus="inputFocused = true"
+            @blur="inputFocused = false"
             @confirm="run()"
           />
           <view v-if="keyword" class="clear" @click="keyword = ''">
@@ -220,7 +222,7 @@ function goBack(): void {
       </view>
     </view>
 
-    <view class="body" :style="{ paddingTop: contentTop(40) }">
+    <view class="body" :style="{ paddingTop: contentTop(54) }">
       <!-- 分支顺序有讲究：加载态和错误都要排在「还没搜过」前面，
            否则第一次搜索失败时会被历史记录那一屏盖掉，用户只看到输入框发呆。 -->
 
@@ -308,11 +310,28 @@ function goBack(): void {
   right: 0;
   top: 0;
   z-index: 60;
-  background: var(--surface);
+  background: var(--bg);
   transition: box-shadow 0.18s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--line);
+    transform: scaleY(0.5);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
 
   &.is-scrolled {
     box-shadow: var(--shadow-card);
+
+    &::after {
+      opacity: 1;
+    }
   }
 }
 
@@ -321,7 +340,7 @@ function goBack(): void {
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  padding: 0 16px 0 10px;
+  padding: 0 15px 0 12px;
 }
 
 .back {
@@ -345,18 +364,24 @@ function goBack(): void {
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 11px;
-  border-radius: 17px;
-  background: var(--surface-2);
-  border: 1px solid transparent;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  transition: background 0.16s ease, border-color 0.16s ease;
+
+  &.is-focused {
+    background: var(--surface);
+    border-color: var(--accent);
+  }
 }
 
 .input {
   flex: 1;
   min-width: 0;
-  height: 32px;
-  font-size: 14px;
+  height: 34px;
+  font-size: 14.5px;
   color: var(--ink);
 }
 
@@ -379,7 +404,8 @@ function goBack(): void {
   flex: none;
   font-size: 14px;
   color: var(--muted);
-  padding: 0 2px;
+  padding: 0 8px;
+  line-height: 34px;
 
   &.is-active {
     color: var(--accent-press);
@@ -392,7 +418,7 @@ function goBack(): void {
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  padding: 0 16px 10px;
+  padding: 0 15px 10px;
 }
 
 .field {
@@ -424,8 +450,8 @@ function goBack(): void {
 }
 
 .history {
-  margin: 18px 16px 0;
-  padding: 18px 16px 20px;
+  margin: 18px 15px 0;
+  padding: 18px 15px 20px;
   border-radius: 16px;
   background: var(--surface);
   box-shadow: var(--shadow-card);
@@ -495,7 +521,7 @@ function goBack(): void {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 42px 36px 32px;
+  padding: 40px 32px 30px;
   text-align: center;
 }
 
@@ -530,7 +556,7 @@ function goBack(): void {
   flex-direction: row;
   align-items: center;
   gap: 8px;
-  padding: 12px 18px 10px;
+  padding: 12px 15px 10px;
 }
 
 .result-label {

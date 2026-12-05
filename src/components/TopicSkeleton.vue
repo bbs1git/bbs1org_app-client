@@ -30,18 +30,20 @@ withDefaults(defineProps<{ count?: number }>(), { count: 5 })
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  gap: 13px;
-  padding: 11px 15px 12px;
+  gap: 12px;
+  padding: 12px 15px 13px;
   position: relative;
 
   & + .skeleton-row::before {
     content: '';
     position: absolute;
-    left: 0;
-    right: 0;
+    left: 15px;
+    right: 15px;
     top: 0;
     height: 1px;
     background: var(--line-list);
+    transform: scaleY(0.5);
+    transform-origin: 0 0;
   }
 }
 

@@ -91,6 +91,16 @@ button {
   font-family: inherit;
 }
 
+input,
+textarea {
+  caret-color: var(--accent);
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
 image {
   display: block;
   max-width: 100%;
@@ -102,6 +112,350 @@ image {
   line-height: 1.78;
   color: var(--ink);
   word-break: break-word;
+}
+
+/*
+ * 网页端的插件预览灯箱靠 hidden 属性隐藏，rich-text 解析时会丢掉这个布尔属性，
+ * 灯箱便以 position:fixed 盖住整页。客户端图片预览走自己的 previewImage，
+ * 这些只有网页脚本才会打开的灯箱一律不参与渲染。
+ */
+.rich-text .plugin-market-preview-lightbox {
+  display: none !important;
+}
+
+/*
+ * like_coin 的网页默认样式是给宽屏写的：点评条目会横向挤在一起，
+ * 移动端姓名、投币徽标、日期和评语互相抢宽度。这里统一成一张纵向卡片：
+ * 30px 头像 + 姓名/徽标/时间一行，评语另起一行，和回帖列表保持同一节奏。
+ */
+.rich-text .like-coin-reviews {
+  display: block;
+  margin: 18px 0 12px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.rich-text .like-coin-reviews-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rich-text .like-coin-reviews-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-family: $font-mono;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.rich-text .like-coin-review-list {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rich-text .like-coin-review {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.rich-text .like-coin-review + .like-coin-review {
+  border-top: 1px solid var(--line);
+}
+
+.rich-text .like-coin-review .avatar-profile-link {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--surface-3);
+}
+
+.rich-text .like-coin-review .avatar-img {
+  width: 30px;
+  height: 30px;
+  max-width: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.rich-text .like-coin-review-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.rich-text .like-coin-review-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rich-text .like-coin-review-name {
+  order: 1;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rich-text .like-coin-review-self {
+  order: 2;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.rich-text .like-coin-review-score {
+  order: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.rich-text .like-coin-review-score .like-coin-icon {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
+}
+
+.rich-text .like-coin-review-score .like-coin-icon path {
+  fill: currentColor;
+  stroke: none;
+}
+
+.rich-text .like-coin-review-time {
+  order: 4;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rich-text .like-coin-review-note {
+  order: 5;
+  flex: 1 0 100%;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/*
+ * ai_reply_card 的折叠卡片。插件 CSS 只在网页端由内核按需挂载，
+ * App 接口没有把这份资源带回来，所以这里补一份移动端样式：
+ * 折叠时只显示预览，展开后隐藏预览并显示全文，两个按钮不会同时出现。
+ */
+.rich-text .ai-reply-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 2px 0;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent-soft) 0, var(--surface) 55%);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.rich-text .ai-reply-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.rich-text .ai-reply-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.2px;
+}
+
+.rich-text .ai-reply-card-badge svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.rich-text .ai-reply-card-note {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.rich-text .ai-reply-card-details {
+  min-width: 0;
+}
+
+.rich-text .ai-reply-card-summary {
+  position: relative;
+  display: block;
+  padding: 2px 0;
+  color: var(--ink);
+  line-height: 1.7;
+  cursor: pointer;
+  list-style: none;
+}
+
+.rich-text .ai-reply-card-summary::-webkit-details-marker {
+  display: none;
+}
+
+.rich-text .ai-reply-card-summary::marker {
+  content: '';
+}
+
+.rich-text .ai-reply-card-preview {
+  display: block;
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rich-text .ai-reply-card-details[open] .ai-reply-card-preview {
+  display: none;
+}
+
+.rich-text .ai-reply-card-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.rich-text .ai-reply-card-summary:hover .ai-reply-card-toggle {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.rich-text .ai-reply-card-details[open] .ai-reply-card-summary {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.rich-text .ai-reply-card-details[open] .ai-reply-card-toggle {
+  margin-top: 0;
+}
+
+.rich-text .ai-reply-card-more {
+  display: inline;
+}
+
+.rich-text .ai-reply-card-less {
+  display: none;
+}
+
+.rich-text .ai-reply-card-details[open] .ai-reply-card-more {
+  display: none;
+}
+
+.rich-text .ai-reply-card-details[open] .ai-reply-card-less {
+  display: inline;
+}
+
+.rich-text .ai-reply-card-chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.16s ease;
+}
+
+.rich-text .ai-reply-card-details[open] .ai-reply-card-chevron {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.rich-text .ai-reply-card-full {
+  min-width: 0;
+  color: var(--ink);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.rich-text .ai-reply-card-details .ai-reply-card-full {
+  padding-top: 10px;
+}
+
+.rich-text .ai-reply-card-full > :first-child {
+  margin-top: 0;
+}
+
+.rich-text .ai-reply-card-full > :last-child {
+  margin-bottom: 0;
+}
+
+.rich-text .ai-reply-card-full img,
+.rich-text .ai-reply-card-full video {
+  max-width: 100%;
+  height: auto;
 }
 
 // 下面这些是标签选择器。H5 和 App 端 rich-text 把 HTML 直接渲进 webview，能生效；
@@ -127,18 +481,19 @@ image {
   }
   img.editor-emoji {
     display: inline-block;
-    width: 28px !important;
-    height: 28px !important;
-    margin: 0 2px !important;
+    width: 100px !important;
+    height: 100px !important;
+    max-width: 100% !important;
+    margin: 4px 2px !important;
     border-radius: 0;
-    vertical-align: -6px;
+    vertical-align: middle;
     object-fit: contain;
   }
   img.editor-emoji.is-break {
     display: block;
-    width: 96px !important;
-    height: 96px !important;
-    margin: $sp-2 0 !important;
+    width: 100px !important;
+    height: 100px !important;
+    margin: 8px 0 !important;
   }
   h1,
   h2,

@@ -28,7 +28,7 @@ $sp-8: 32px;
 // 圆角
 $r-sm: 8px;
 $r-md: 12px;
-$r-lg: 20px;
+$r-lg: 16px;
 $r-full: 999px;
 
 // 正文字体栈：中文优先落到系统黑体，各端都不外链字体文件（小程序也加载不了）。
@@ -44,24 +44,58 @@ $font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberatio
  * 否则 html/body 的背景拿不到 --bg。
  */
 @mixin light-tokens {
-  --bg: #f4f5f7;
+  --bg: #f5f6f8;
   --surface: #ffffff;
-  --surface-2: #f7f7f9;
-  --surface-3: #efeff3;
-  --ink: #1a1b20;
-  --ink-2: #555861;
-  --muted: #70727d;
-  --line: #ececf0;
-  --line-strong: #dadbe2;
-  --line-list: #c9c7cf;
+  --surface-2: #f6f7f9;
+  --surface-3: #eef0f4;
+  --ink: #17181d;
+  --ink-2: #52555e;
+  --muted: #747781;
+  --line: #eaecf0;
+  --line-strong: #d9dce3;
+  --line-list: #e8eaef;
   --accent: #1f883d;
   --accent-press: #176f31;
   --accent-ink: #ffffff;
-  --accent-soft: #eaf6ee;
+  --accent-soft: #edf7f0;
   --danger: #d64a4a;
   --warn: #b26a00;
-  --shadow-card: 0 1px 2px rgba(20, 20, 35, 0.04);
-  --shadow-float: 0 12px 32px rgba(20, 20, 40, 0.14);
+  --shadow-card: 0 1px 2px rgba(20, 20, 35, 0.035);
+  --shadow-float: 0 16px 40px rgba(20, 20, 40, 0.13);
+  // 插件正文样式沿用了网页端的令牌名。这里做一层别名，
+  // 让插件卡片直接继承 App 的浅色/深色主题，而不是硬编码一套颜色。
+  --panel: var(--surface);
+  --text: var(--ink);
+  --text-muted: var(--muted);
+  --text-subtle: #8b8d98;
+  --text-disabled: #a9abb5;
+  --brand: var(--accent);
+  --brand-hover: var(--accent-press);
+  --brand-soft: var(--accent-soft);
+  --success: var(--accent);
+  --success-soft: var(--accent-soft);
+  --warning: var(--warn);
+  --warning-soft: #fdf3e3;
+  --danger-soft: #fdeeee;
+  --line-soft: var(--line);
+  --radius: 14px;
+  --radius-sm: 8px;
+  --font-size-xs: 11px;
+  --font-size-xxs: 10px;
+  --font-size-sm: 12px;
+  --font-size-md: 14px;
+  --font-size-lg: 15px;
+  --font-size-xl: 20px;
+  --font-size-xxl: 22px;
+  --font-size-2xl: 24px;
+  --font-size-base: 15px;
+  --font-size-message: 14px;
+  --font-mono: #{$font-mono};
+  --backdrop: rgba(16, 17, 22, 0.46);
+  --focus-ring: var(--accent);
+  --inverse: var(--ink);
+  --inverse-text: var(--bg);
+  --inverse-border: var(--line-strong);
 }
 
 /**
@@ -69,24 +103,56 @@ $font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberatio
  * 避免手抄两遍抄漏一个。
  */
 @mixin dark-tokens {
-  --bg: #101116;
-  --surface: #181920;
-  --surface-2: #1e1f27;
-  --surface-3: #262832;
-  --ink: #f1f1f5;
-  --ink-2: #c4c5ce;
-  --muted: #a3a5b2;
-  --line: #292b35;
-  --line-strong: #353744;
-  --line-list: #41434f;
+  --bg: #0f1014;
+  --surface: #17181e;
+  --surface-2: #1d1e25;
+  --surface-3: #25262f;
+  --ink: #f2f2f5;
+  --ink-2: #c2c4cc;
+  --muted: #9b9daa;
+  --line: #282a32;
+  --line-strong: #363842;
+  --line-list: #2a2c35;
   --accent: #6dd58c;
   --accent-press: #82de9e;
   --accent-ink: #0b2613;
-  --accent-soft: #1b3a27;
+  --accent-soft: #19351f;
   --danger: #ff8a8a;
   --warn: #f2b35f;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.38);
-  --shadow-float: 0 18px 48px rgba(0, 0, 0, 0.48);
+  --shadow-float: 0 18px 48px rgba(0, 0, 0, 0.5);
+  --panel: var(--surface);
+  --text: var(--ink);
+  --text-muted: var(--muted);
+  --text-subtle: #8f919e;
+  --text-disabled: #6a6c78;
+  --brand: var(--accent);
+  --brand-hover: var(--accent-press);
+  --brand-soft: var(--accent-soft);
+  --success: var(--accent);
+  --success-soft: var(--accent-soft);
+  --warning: var(--warn);
+  --warning-soft: #3a2a12;
+  --danger-soft: #3a1c1c;
+  --line-soft: var(--line);
+  --radius: 14px;
+  --radius-sm: 8px;
+  --font-size-xs: 11px;
+  --font-size-xxs: 10px;
+  --font-size-sm: 12px;
+  --font-size-md: 14px;
+  --font-size-lg: 15px;
+  --font-size-xl: 20px;
+  --font-size-xxl: 22px;
+  --font-size-2xl: 24px;
+  --font-size-base: 15px;
+  --font-size-message: 14px;
+  --font-mono: #{$font-mono};
+  --backdrop: rgba(0, 0, 0, 0.62);
+  --focus-ring: var(--accent);
+  --inverse: var(--ink);
+  --inverse-text: var(--bg);
+  --inverse-border: var(--line-strong);
 }
 
 // 单行截断

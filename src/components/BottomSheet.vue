@@ -66,20 +66,21 @@ function onMask(): void {
   right: 0;
   top: 0;
   bottom: 0;
-  background: rgba(13, 14, 22, 0.38);
+  background: var(--backdrop);
   animation: sheet-mask-in 0.2s ease both;
 }
 
 .sheet {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: calc(8px + constant(safe-area-inset-bottom));
-  bottom: calc(8px + env(safe-area-inset-bottom));
+  left: 15px;
+  right: 15px;
+  bottom: calc(10px + constant(safe-area-inset-bottom));
+  bottom: calc(10px + env(safe-area-inset-bottom));
   margin: 0 auto;
-  border-radius: 24px;
+  border-radius: 22px;
   background: var(--surface);
   box-shadow: 0 24px 70px rgba(20, 18, 40, 0.24);
+  overflow: hidden;
   animation: sheet-up 0.26s cubic-bezier(0.2, 0.85, 0.25, 1) both;
 }
 
