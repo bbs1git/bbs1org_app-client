@@ -9,6 +9,8 @@
 - 后台由 `JobScheduler` 每 15 分钟检查一次，使用同一份 WebView Cookie 调接口：
   `https://bbs1.org/index.php?a=apk_notify_api`
 - 接口返回最新未读通知 ID。ID 比上次记录的大时，发 Android 通知；点击通知回到站内对应主题或通知页。
+- 首页（`app_experience` 上报 `setRoot(true)`，或 URL 是站点首页时兜底）支持原生下拉刷新：
+  页面在顶部继续向下拖，松手后以 `LOAD_NO_CACHE` 重新加载当前首页，忽略 WebView 缓存。
 
 这不是 FCM 真推送：系统省电策略可能让后台检查延迟，Android 15 分钟是系统允许的最短周期。需要秒级推送时应改接 FCM 或厂商推送。
 
@@ -44,7 +46,7 @@ cd app-client/platforms/android/shell
 ./build.sh
 ```
 
-产物在 `dist/bbs1-1.0.2.apk`。
+产物在 `dist/bbs1-1.2.6.apk`。
 
 应用图标为微信风格绿底（`#07C160`）白色气泡，矢量源在
 `app-client/platforms/web/icons/svg/icon.svg`，

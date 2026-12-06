@@ -122,16 +122,15 @@ app/
 platforms/
   android/
     shell/        Android WebView 套壳工程
-    twa/          Bubblewrap TWA 工程
   harmony/
     shell/        HarmonyOS ArkUI 套壳工程
   ios/
     shell/        iOS WKWebView 套壳工程
-  web/            PWA 静态资源：manifest.webmanifest、icons/、.well-known/
+  web/            PWA 静态资源：manifest.webmanifest、icons/
 ```
 
 `platforms/web/` 的内容按原样部署到站点根目录，所以对外 URL 仍是
-`/manifest.webmanifest`、`/icons/...` 和 `/.well-known/assetlinks.json`。
+`/manifest.webmanifest` 和 `/icons/...`。
 
 下文提到的源码路径默认相对 `app/src/`。
 

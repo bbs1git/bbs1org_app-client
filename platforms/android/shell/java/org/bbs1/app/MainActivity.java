@@ -13,13 +13,19 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceError;
+import android.widget.FrameLayout;
 import android.widget.Toast;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
     static final String EXTRA_URL = "org.bbs1.app.extra.URL";
@@ -28,8 +34,12 @@ public class MainActivity extends Activity {
     private static final int REQUEST_NOTIFICATION_PERMISSION = 1002;
 
     private WebView webView;
+    private PullRefreshLayout refreshLayout;
     private ValueCallback<Uri[]> filePathCallback;
     private boolean pendingOnboarding;
+    private boolean bypassCache;
+    private boolean rootReported;
+    private volatile boolean rootPage;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,7 +51,17 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.WHITE);
         configureWebView();
-        setContentView(webView);
+        webView.addJavascriptInterface(new Bbs1Bridge(), "Bbs1Native");
+
+        refreshLayout = new PullRefreshLayout(this);
+        refreshLayout.setScrollTarget(webView);
+        refreshLayout.setOnRefreshListener(this::forceReload);
+        // 只在首页（且没有弹层）启用，避免在帖子页或弹层里误触发。
+        refreshLayout.setEnabled(false);
+        refreshLayout.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(refreshLayout);
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -129,8 +149,30 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (bypassCache) {
+                    view.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+                    bypassCache = false;
+                }
+                if (refreshLayout != null) refreshLayout.finishRefresh();
+                // app_experience 没上报路由时（插件停用等），按 URL 兜底判断是否首页。
+                if (!rootReported && refreshLayout != null) {
+                    refreshLayout.setEnabled(isHomeUrl(url));
+                }
+                syncPageBackground(view);
                 CookieManager.getInstance().flush();
                 NotificationApi.checkAsync(MainActivity.this, true);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request != null && request.isForMainFrame() && refreshLayout != null) {
+                    if (bypassCache) {
+                        view.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+                        bypassCache = false;
+                    }
+                    refreshLayout.finishRefresh();
+                }
             }
         });
 
@@ -209,6 +251,75 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    private void forceReload() {
+        if (webView == null) {
+            if (refreshLayout != null) refreshLayout.finishRefresh();
+            return;
+        }
+        String url = webView.getUrl();
+        if (url == null || url.isEmpty()) {
+            if (refreshLayout != null) refreshLayout.finishRefresh();
+            return;
+        }
+        bypassCache = true;
+        webView.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
+        // 带上 no-cache 请求头，确保首页 HTML 走网络重新取，而不是命中 WebView 缓存。
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-cache, no-store");
+        headers.put("Pragma", "no-cache");
+        webView.loadUrl(url, headers);
+    }
+
+    private boolean isHomeUrl(String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        if (!NotificationApi.isTrustedHost(uri.getHost())) return false;
+        String path = uri.getPath() == null ? "/" : uri.getPath();
+        if (!path.isEmpty() && !"/".equals(path) && !"/index.php".equals(path)) return false;
+        String action = uri.getQueryParameter("a");
+        return action == null || action.isEmpty() || "home".equals(action);
+    }
+
+    /**
+     * 下拉时露出的背景要和页面一致，深色主题下不能闪白。
+     */
+    private void syncPageBackground(WebView view) {
+        view.evaluateJavascript(
+                "(function(){try{var c=getComputedStyle(document.body).backgroundColor;return c||''}catch(e){return ''}})()",
+                value -> {
+                    int color = parseCssColor(value);
+                    if (color != 0 && refreshLayout != null) refreshLayout.setBackgroundColor(color);
+                });
+    }
+
+    private int parseCssColor(String value) {
+        if (value == null) return 0;
+        String text = value.trim();
+        if (text.length() >= 2 && text.startsWith("\"") && text.endsWith("\"")) {
+            text = text.substring(1, text.length() - 1);
+        }
+        try {
+            if (text.startsWith("#")) return Color.parseColor(text);
+            if (text.startsWith("rgb")) {
+                int open = text.indexOf('(');
+                int close = text.indexOf(')');
+                if (open < 0 || close <= open) return 0;
+                String[] parts = text.substring(open + 1, close).split(",");
+                if (parts.length < 3) return 0;
+                int r = (int) Float.parseFloat(parts[0].trim());
+                int g = (int) Float.parseFloat(parts[1].trim());
+                int b = (int) Float.parseFloat(parts[2].trim());
+                float a = 1f;
+                if (parts.length > 3) a = Float.parseFloat(parts[3].trim());
+                if (a <= 0f) return 0;
+                return Color.rgb(r, g, b);
+            }
+        } catch (Exception ignored) {
+            return 0;
+        }
+        return 0;
+    }
+
     private void openExternal(Uri uri) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, uri));
@@ -266,11 +377,31 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (rootPage) {
+            super.onBackPressed();
+            return;
+        }
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
             return;
         }
         super.onBackPressed();
+    }
+
+    private final class Bbs1Bridge {
+        @JavascriptInterface
+        public void setRoot(boolean root) {
+            rootPage = root;
+            rootReported = true;
+            runOnUiThread(() -> {
+                if (refreshLayout != null) refreshLayout.setEnabled(root);
+            });
+        }
+
+        @JavascriptInterface
+        public void exitApp() {
+            runOnUiThread(() -> finish());
+        }
     }
 
     @Override

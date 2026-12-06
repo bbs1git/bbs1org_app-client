@@ -8,10 +8,20 @@ import { NotificationSettingsPage } from './NotificationSettings';
 import { BASE_URL } from '../notifications/NotificationTypes';
 import { WebCookieBridge } from '../notifications/WebCookieBridge';
 
+class Bbs1Bridge {
+  root: boolean = false;
+
+  setRoot(root: boolean): boolean {
+    this.root = root;
+    return true;
+  }
+}
+
 @Entry
 @Component
 struct Index {
   private controller: webview.WebviewController = new webview.WebviewController();
+  private bridge: Bbs1Bridge = new Bbs1Bridge();
   @State selectedTab: number = 0;
   private webReady: boolean = false;
   private queuedUrl: string = '';
@@ -76,6 +86,9 @@ struct Index {
       this.selectedTab = 0;
       return true;
     }
+    if (this.bridge.root) {
+      return false;
+    }
     try {
       if (this.controller.accessBackward()) {
         this.controller.backward();
@@ -95,6 +108,12 @@ struct Index {
             .javaScriptAccess(true)
             .domStorageAccess(true)
             .fileAccess(false)
+            .javaScriptProxy({
+              object: this.bridge,
+              name: 'Bbs1Native',
+              methodList: ['setRoot'],
+              controller: this.controller
+            })
             .onControllerAttached(() => {
               this.webReady = true;
               let pending = this.queuedUrl.length > 0
