@@ -15,6 +15,10 @@ public final class IconGenerator {
     private static final String[] DENSITY_DIRS = {
             "mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi"
     };
+    private static final int[] NOTIFY_SIZES = {24, 36, 48, 72, 96};
+    private static final String[] NOTIFY_DIRS = {
+            "drawable-mdpi", "drawable-hdpi", "drawable-xhdpi", "drawable-xxhdpi", "drawable-xxxhdpi"
+    };
 
     private IconGenerator() {
     }
@@ -29,6 +33,14 @@ public final class IconGenerator {
             }
             BufferedImage scaled = scale(master, DENSITIES[i]);
             ImageIO.write(scaled, "png", new File(dir, "ic_launcher.png"));
+        }
+        BufferedImage notify = master;
+        for (int i = 0; i < NOTIFY_SIZES.length; i++) {
+            File dir = new File(res, NOTIFY_DIRS[i]);
+            if (!dir.exists() && !dir.mkdirs()) {
+                throw new IllegalStateException("无法创建目录: " + dir);
+            }
+            ImageIO.write(scale(notify, NOTIFY_SIZES[i]), "png", new File(dir, "ic_stat_notify.png"));
         }
     }
 

@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.Icon;
 import android.os.Build;
 
 public final class NotificationHelper {
@@ -89,6 +90,7 @@ public final class NotificationHelper {
 
         long when = timestamp > 0 ? timestamp : System.currentTimeMillis();
         builder.setSmallIcon(R.drawable.ic_stat_notify)
+                .setLargeIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))
                 .setContentTitle(title)
                 .setContentText(message)
                 .setStyle(new Notification.BigTextStyle().bigText(message))

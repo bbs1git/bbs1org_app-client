@@ -46,12 +46,13 @@ cd app-client/platforms/android/shell
 ./build.sh
 ```
 
-产物在 `dist/bbs1-1.2.6.apk`。
+产物在 `dist/bbs1-1.2.8.apk`。
 
 应用图标为微信风格绿底（`#07C160`）白色气泡，矢量源在
 `app-client/platforms/web/icons/svg/icon.svg`，
 渲染出的 `tools/icon-master.png` 是 1024px 主图。构建时会自动缩放到各屏幕密度，
 替换图标只需重新生成这个 1024px 主图。
+通知栏的小图标与通知大图标都复用这张主图（绿底白色气泡），不再单独使用白色铃铛。
 
 默认使用本机 Android SDK：
 
