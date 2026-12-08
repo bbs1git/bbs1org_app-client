@@ -5,8 +5,8 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/homebrew/share/android-commandlinetools}}"
 BUILD_TOOLS="${BUILD_TOOLS:-$SDK/build-tools/35.0.0}"
 PLATFORM="${ANDROID_PLATFORM:-$SDK/platforms/android-35/android.jar}"
-APP_VERSION="1.2.8"
-VERSION_CODE="13"
+APP_VERSION="1.4.0"
+VERSION_CODE="16"
 MIN_SDK="23"
 TARGET_SDK="34"
 
@@ -53,6 +53,21 @@ fi
 
 echo "==> 生成应用图标"
 java -Djava.awt.headless=true "$ROOT/tools/IconGenerator.java" "$ROOT/res"
+
+echo "==> 准备客户端红包签名配置"
+python3 - "$ROOT" "$BUILD/gen" <<'PY'
+import os, re, sys
+from pathlib import Path
+shell = Path(sys.argv[1])
+plugin_file = shell.parents[3] / 'app/plugins/client_redpacket/plugin.php'
+match = re.search(r"^const CLIENT_REDPACKET_SIGNING_KEY = '([a-f0-9]{64})';$", plugin_file.read_text(), re.MULTILINE)
+if not match:
+    raise SystemExit('客户端红包插件签名配置格式无效')
+output = Path(sys.argv[2]) / 'org/bbs1/app/RedpacketSecret.java'
+output.parent.mkdir(parents=True, exist_ok=True)
+output.write_text('package org.bbs1.app;\nfinal class RedpacketSecret { static final String KEY = "' + match[1] + '"; }\n')
+os.chmod(output, 0o600)
+PY
 
 echo "==> 编译资源"
 "$AAPT2" compile --dir "$ROOT/res" -o "$BUILD/res.zip"

@@ -34,7 +34,7 @@ public final class IconGenerator {
             BufferedImage scaled = scale(master, DENSITIES[i]);
             ImageIO.write(scaled, "png", new File(dir, "ic_launcher.png"));
         }
-        BufferedImage notify = master;
+        BufferedImage notify = renderNotificationMask(master);
         for (int i = 0; i < NOTIFY_SIZES.length; i++) {
             File dir = new File(res, NOTIFY_DIRS[i]);
             if (!dir.exists() && !dir.mkdirs()) {
@@ -42,6 +42,23 @@ public final class IconGenerator {
             }
             ImageIO.write(scale(notify, NOTIFY_SIZES[i]), "png", new File(dir, "ic_stat_notify.png"));
         }
+    }
+
+    // Android small icons use only alpha; remove the green launcher background.
+    // Keep the white brand mark, including its antialiased edges.
+    private static BufferedImage renderNotificationMask(BufferedImage source) {
+        BufferedImage mask = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < source.getHeight(); y++) {
+            for (int x = 0; x < source.getWidth(); x++) {
+                int pixel = source.getRGB(x, y);
+                int alpha = (pixel >>> 24) & 255;
+                int white = Math.min((pixel >>> 16) & 255,
+                        Math.min((pixel >>> 8) & 255, pixel & 255));
+                int coverage = Math.max(0, Math.min(255, (white - 160) * 255 / 95));
+                mask.setRGB(x, y, ((alpha * coverage / 255) << 24) | 0x00FFFFFF);
+            }
+        }
+        return mask;
     }
 
     private static BufferedImage loadMaster(File res) throws Exception {

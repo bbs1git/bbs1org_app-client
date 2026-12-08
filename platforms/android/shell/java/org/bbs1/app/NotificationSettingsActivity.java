@@ -184,6 +184,13 @@ public class NotificationSettingsActivity extends Activity {
         testLp.topMargin = dp(8);
         body.addView(test, testLp);
 
+        Button update = new Button(this);
+        update.setText("检查应用更新 · " + AppUpdate.currentVersion(this));
+        update.setAllCaps(false);
+        update.setOnClickListener(view -> startActivity(new Intent(this, AppUpdateActivity.class)));
+        body.addView(update, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
         return root;
     }
 

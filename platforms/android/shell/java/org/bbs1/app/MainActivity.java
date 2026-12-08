@@ -13,6 +13,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.CookieManager;
+import android.webkit.JsPromptResult;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -158,6 +162,9 @@ public class MainActivity extends Activity {
                 if (!rootReported && refreshLayout != null) {
                     refreshLayout.setEnabled(isHomeUrl(url));
                 }
+                if (isRedpacketOrigin(url)) {
+                    view.evaluateJavascript("window.__bbs1RedpacketVersion=1;document.dispatchEvent(new Event('bbs1-redpacket-ready'));", null);
+                }
                 syncPageBackground(view);
                 CookieManager.getInstance().flush();
                 NotificationApi.checkAsync(MainActivity.this, true);
@@ -177,6 +184,32 @@ public class MainActivity extends Activity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onJsPrompt(WebView view, String url, String message,
+                                      String defaultValue, JsPromptResult result) {
+                String prefix = "bbs1-redpacket-sign:";
+                if (message != null && message.startsWith(prefix)) {
+                    String payload = message.substring(prefix.length());
+                    if (!isRedpacketOrigin(url) || !isRedpacketOrigin(view.getUrl())
+                            || !payload.matches("client-redpacket:v1:[1-9][0-9]*:[0-9]{4}-[0-9]{2}-[0-9]{2}:[a-f0-9]{64}")) {
+                        result.cancel();
+                        return true;
+                    }
+                    try {
+                        Mac mac = Mac.getInstance("HmacSHA256");
+                        mac.init(new SecretKeySpec(RedpacketSecret.KEY.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+                        byte[] digest = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
+                        StringBuilder signature = new StringBuilder();
+                        for (byte b : digest) signature.append(String.format(java.util.Locale.ROOT, "%02x", b & 255));
+                        result.confirm(signature.toString());
+                    } catch (Exception error) {
+                        result.cancel();
+                    }
+                    return true;
+                }
+                return super.onJsPrompt(view, url, message, defaultValue, result);
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                              FileChooserParams params) {
@@ -203,6 +236,12 @@ public class MainActivity extends Activity {
 
         webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
             Uri uri = Uri.parse(url);
+            if (NotificationApi.isTrustedHost(uri.getHost())
+                    && ("app_download_file".equals(uri.getQueryParameter("a"))
+                    || "/app_download_file".equals(uri.getPath()))) {
+                startActivity(new Intent(this, AppUpdateActivity.class));
+                return;
+            }
             if ("blob".equalsIgnoreCase(uri.getScheme())) {
                 Toast.makeText(this, "该下载需要浏览器打开", Toast.LENGTH_SHORT).show();
                 return;
@@ -229,6 +268,10 @@ public class MainActivity extends Activity {
                 return false;
             }
             openExternal(uri);
+            return true;
+        }
+        if ("bbs1".equalsIgnoreCase(scheme) && "updates".equalsIgnoreCase(uri.getHost())) {
+            startActivity(new Intent(this, AppUpdateActivity.class));
             return true;
         }
         if ("intent".equalsIgnoreCase(scheme)) {
@@ -359,6 +402,9 @@ public class MainActivity extends Activity {
         super.onResume();
         NotificationScheduler.schedule(this);
         NotificationApi.checkAsync(this, true);
+        webView.postDelayed(() -> {
+            if (!isFinishing() && !isDestroyed()) AppUpdate.automatic(this);
+        }, 4000);
     }
 
     @Override
@@ -386,6 +432,15 @@ public class MainActivity extends Activity {
             return;
         }
         super.onBackPressed();
+    }
+
+    private static boolean isRedpacketOrigin(String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        return "https".equalsIgnoreCase(uri.getScheme())
+                && "bbs1.org".equalsIgnoreCase(uri.getHost())
+                && (uri.getPort() == -1 || uri.getPort() == 443)
+                && uri.getUserInfo() == null;
     }
 
     private final class Bbs1Bridge {
